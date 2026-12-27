@@ -19,10 +19,11 @@ import {
   type GenreId,
 } from '../src/lib/music/genres.ts'
 import { Crowd, type Ringing } from '../src/lib/music/crowd.ts'
+import { isDrum } from '../src/lib/music/drums.ts'
 import { chordAt, chordsNamed, nearestInChord } from '../src/lib/music/harmony.ts'
 import { LightClock, speedOf } from '../src/lib/music/light-clock.ts'
 import { midiFile } from '../src/lib/music/midi.ts'
-import { isDrum } from '../src/lib/music/strike.ts'
+import { DESTINATIONS, type DestinationId } from '../src/lib/places.ts'
 import { readSong } from '../src/lib/sharing.ts'
 import {
   asPlayed,
@@ -76,6 +77,9 @@ describe('songs', () => {
     (style) => {
       const late = arrangementOf(style).timing.swing
       for (const { time } of notesBetween(song(style), ALWAYS_ON, 0, 128)) {
+        const part = time * 2 - Math.floor(time * 2 + 1e-6)
+        const inRoll = [1 / 2, 1 / 3, 2 / 3, 1 / 4, 3 / 4].some((at) => Math.abs(part - at) < 1e-6)
+        if (inRoll && late === 0) continue
         const step = Math.round(time * 2 - late / 2)
         const expected = step % 2 ? step + late : step
         expect(time * 2).toBeCloseTo(expected, 6)
@@ -139,7 +143,7 @@ describe('genres', () => {
     '$genre, $track: every line is a bar or two of signs that mean something',
     (style) => {
       const { drums, fill, parts } = arrangementOf(style)
-      for (const line of Object.values({ ...drums, ...fill })) expect(line).toMatch(/^[Xxo. ]+$/)
+      for (const line of Object.values({ ...drums, ...fill })) expect(line).toMatch(/^[Xxo234. ]+$/)
       for (const { plays, line } of parts) {
         expect(line).toMatch(
           plays === 'chords' || plays === 'arpeggio' ? /^[Xx. -]+$/ : /^[rR357. -]+$/,
@@ -192,10 +196,45 @@ describe('genres', () => {
     expect(drums(7)).not.toEqual(drums(5))
   })
 
+  test('without a backing track, hip hop has a beat from the lights on every coast', () => {
+    for (const id of Object.keys(DESTINATIONS) as DestinationId[]) {
+      const alone = { ...starterSong(id), band: 0 }
+      const notes = notesBetween(alone, ALWAYS_ON, -1e-3, 64)
+      const steps = (sound: string) => [
+        ...new Set(notes.filter((n) => n.sound === sound).map((n) => Math.round(n.time * 2) % 16)),
+      ]
+      expect(steps('kick').length).toBeGreaterThan(0)
+      // The second and the fourth beat, and nowhere else
+      expect(steps('snare').length).toBeGreaterThan(0)
+      expect(steps('snare').every((step) => step === 4 || step === 12)).toBe(true)
+      expect(notes.some((note) => !isDrum(note.sound) && note.sound !== 'boom')).toBe(true)
+    }
+  })
+
+  test('the lights leave the beat to the backing track, to anyone who chose otherwise, and to real time', () => {
+    const drums = (changes: Partial<Song>) =>
+      voicesAt({ ...starterSong(), ...changes }, 0, ALWAYS_ON).filter((v) => isDrum(v.instrument))
+    expect(drums({}).length).toBeGreaterThan(2)
+    expect(drums({ band: 60 })).toEqual([])
+    expect(drums({ realTime: true })).toEqual([])
+    expect(drums({ inTime: false })).toEqual([])
+    expect(drums({ genre: 'lofi', track: firstTrack('lofi') })).toEqual([])
+  })
+
+  test('choosing an instrument for a light that keeps the beat leaves all others as they are', () => {
+    const played = (instruments: Song['instruments']) =>
+      voicesAt({ ...starterSong(), instruments }, 0, ALWAYS_ON).map((voice) => voice.instrument)
+    const usual = voicesAt(starterSong(), 0, ALWAYS_ON)
+    const snare = usual.findIndex(({ instrument }) => instrument === 'snare')
+    const expected = usual.map(({ instrument }, i) => (i === snare ? 'bell' : instrument))
+    expect(played({ [usual[snare]!.light.id]: 'bell' })).toEqual(expected)
+  })
+
   test('a light flashes at the moment its note plays, in every genre', () => {
     for (const id of EVERY_GENRE) {
-      const timing = timingOf(arrangementOf({ genre: id, track: firstTrack(id) }), true)
+      const band = arrangementOf({ genre: id, track: firstTrack(id) })
       for (const light of allLights().slice(0, 400)) {
+        const timing = timingOf(band, true, light.instrument)
         for (const { time } of flashesBetween(light, timing, 20, 60)) {
           expect(isLitAt(light, timing, time + 0.01)).toBe(true)
         }

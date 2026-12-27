@@ -1,4 +1,4 @@
-import { fading, filter, hiss, ringOut, tone, type Hit } from './hit.ts'
+import { driven, fading, filter, hiss, level, ringOut, tone, type Hit } from './hit.ts'
 
 export type Drum = 'kick' | 'snare' | 'clap' | 'rim' | 'tom' | 'hat' | 'open' | 'crash' | 'shaker'
 
@@ -44,6 +44,26 @@ export const KITS = {
     kick: kick({ from: 190, to: 48, drop: 0.08, ring: 0.36, level: 0.9, click: 0.2 }),
     clap: noise('bandpass', 1500, 0.2, 1.6),
     open: noise('highpass', 7800, 0.16, 0.22),
+  },
+  /** Drums from old records, cut out with a sampler and turned up. The crash is a record that is scratched. */
+  sampler: {
+    ...SOFT,
+    kick: kick({ from: 180, to: 54, drop: 0.055, ring: 0.34, level: 0.78, click: 0.5, drive: 2.4 }),
+    snare: crack({ skins: [196, 285], wires: 1500, bright: 3200, ring: 0.21, level: 0.6 }),
+    clap: claps(1350, 0.17, 1.5),
+    hat: noise('highpass', 7600, 0.05, 0.36),
+    open: noise('highpass', 6800, 0.3, 0.2),
+    crash: scratch,
+  },
+  /** The drum machine that trap is made with. */
+  trap: {
+    ...SOFT,
+    kick: kick({ from: 210, to: 50, drop: 0.05, ring: 0.3, level: 0.8, click: 0.6, drive: 3 }),
+    snare: crack({ skins: [185, 330], wires: 2400, bright: 5200, ring: 0.17, level: 0.55 }),
+    clap: claps(1250, 0.22, 1.9),
+    hat: noise('highpass', 9200, 0.035, 0.42),
+    open: noise('highpass', 8200, 0.22, 0.24),
+    crash: scratch,
   },
   gated: {
     ...SOFT,
@@ -147,6 +167,8 @@ export const KITS = {
 
 export type Kit = keyof typeof KITS
 
+export const isDrum = (sound: string): sound is Drum => sound in SOFT
+
 const USUAL_NAMES: Record<Drum, string> = {
   kick: 'Kick',
   snare: 'Snare',
@@ -165,6 +187,8 @@ const OTHER_NAMES: Partial<Record<Kit, Partial<Record<Drum, string>>>> = {
   latin: { snare: 'Timbale', rim: 'Claves', tom: 'Conga', hat: 'Scraper', open: 'Cowbell' },
   silk: { clap: 'Finger snap' },
   orchestra: { kick: 'Low kettledrum', tom: 'High kettledrum', hat: 'Triangle' },
+  sampler: { crash: 'Scratch' },
+  trap: { crash: 'Scratch' },
   deck: { kick: 'Boots', rim: 'Wood block', tom: 'Hand drum', shaker: 'Chains' },
 }
 
@@ -181,9 +205,12 @@ function kick(how: {
   ring: number
   level: number
   click?: number
+  /** How far it is turned up, so that small speakers can play it. */
+  drive?: number
 }) {
   return (hit: Hit) => {
-    const drum = tone(hit, 'sine', how.from, how.ring)
+    const output = how.drive ? driven(hit, how.drive) : hit.volume
+    const drum = tone(hit, 'sine', how.from, how.ring, output)
     drum.frequency.exponentialRampToValueAtTime(how.to, hit.when + how.drop)
     if (how.click) hiss(hit, filter(hit, 'bandpass', 3400, fading(hit, how.click, 0.025)), 0.03)
     ringOut(hit, how.level, how.ring)
@@ -202,6 +229,66 @@ function snare(how: { tone: number; body: number; bright: number; ring: number; 
     )
     ringOut(hit, how.level, how.ring)
   }
+}
+
+/** Two skins that crack as they are hit, with the rattle of the wires on top. */
+function crack(how: {
+  skins: [number, number]
+  /** The lowest and the loudest part of the rattle. */
+  wires: number
+  bright: number
+  ring: number
+  level: number
+}) {
+  return (hit: Hit) => {
+    const skins = driven(hit, 2, fading(hit, 0.75, 0.2))
+    for (const pitch of how.skins) {
+      const skin = tone(hit, 'triangle', pitch * 1.7, 0.2, level(hit, 0.6, skins))
+      skin.frequency.exponentialRampToValueAtTime(pitch, hit.when + 0.022)
+    }
+    const bright = filter(hit, 'peaking', how.bright)
+    bright.gain.value = 5
+    hiss(hit, filter(hit, 'highpass', how.wires, bright), how.ring)
+    hiss(hit, filter(hit, 'bandpass', 1900, fading(hit, 1.6, 0.03)), 0.04) // the stick
+    ringOut(hit, how.level, how.ring)
+  }
+}
+
+/** Several hands that are never quite together. */
+function claps(frequency: number, ring: number, loud: number) {
+  return (hit: Hit) => {
+    const { when, loudness } = hit
+    hiss(hit, filter(hit, 'bandpass', frequency), ring)
+    const { gain } = hit.volume
+    gain.setValueAtTime(0, when)
+    for (const late of [0, 0.011, 0.022]) {
+      gain.setValueAtTime(loud * loudness, when + late)
+      gain.exponentialRampToValueAtTime(loud * loudness * 0.12, when + late + 0.0105)
+    }
+    gain.setValueAtTime(loud * loudness * 0.8, when + 0.033)
+    gain.exponentialRampToValueAtTime(0.0004, when + ring)
+  }
+}
+
+/** A hand moves the record forward and back under the needle. */
+function scratch(hit: Hit) {
+  const { when } = hit
+  const turns = [
+    [0, 500],
+    [0.06, 2600],
+    [0.13, 420],
+    [0.2, 2100],
+    [0.26, 500],
+  ] as const
+  const needle = filter(hit, 'bandpass', 500)
+  needle.Q.value = 2.5
+  const voice = tone(hit, 'sawtooth', 110, 0.28, level(hit, 0.7, needle))
+  for (const [late, frequency] of turns.slice(1)) {
+    needle.frequency.exponentialRampToValueAtTime(frequency, when + late)
+    voice.frequency.exponentialRampToValueAtTime(frequency / 4.5, when + late)
+  }
+  hiss(hit, needle, 0.28)
+  ringOut(hit, 0.7, 0.3)
 }
 
 /** Large and full of echo, and then cut off at once. */

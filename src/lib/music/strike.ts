@@ -1,5 +1,5 @@
 import type { Note } from './composer.ts'
-import { KITS, type Drum, type Kit } from './drums.ts'
+import { isDrum, KITS, type Drum, type Kit } from './drums.ts'
 import type { Hit } from './hit.ts'
 import type { Room } from './room.ts'
 import { SOUNDS, type Sound } from './sounds.ts'
@@ -19,6 +19,10 @@ const ECHO: Partial<Record<Sound | Drum, number>> = {
   powerChord: 0.35,
   crunchGuitar: 0.3,
   wobbleBass: 0.05,
+  boom: 0.03,
+  slidingBoom: 0.03,
+  choppedKeys: 0.25,
+  vocalChop: 0.5,
   kick: 0.05,
   tom: 0.3,
   hat: 0.12,
@@ -62,5 +66,3 @@ export function strike(room: Room, kit: Kit, note: Played, length: number, when:
   if (sound === 'kick') room.pump(when)
   if (note.light) room.crowd.add({ start: when, end: hit.end, gate, sources: hit.sources })
 }
-
-export const isDrum = (sound: Sound | Drum): sound is Drum => sound in KITS.soft

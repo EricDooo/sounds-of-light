@@ -11,8 +11,11 @@ const BARS_TO_FILL = 8
 /** How much louder a chord with a large X is. */
 const ACCENT = 1.4
 
-/** How hard a drum is hit: X is an accent and o is barely there. A dot is a rest. */
+/** How hard a drum is hit: X is an accent and o is barely there. A dot is a rest, and a number is a roll of that many hits. */
 const HITS: Record<string, number> = { X: 1, x: 0.72, o: 0.34 }
+
+/** Hits of a drum roll grow a little, from this part of an ordinary one. */
+const ROLL_START = 0.6
 
 /**
  * The band that plays along with the lights. A line has a sign for each sixteenth note, and starts over when it ends:
@@ -24,13 +27,14 @@ export function bandNotes(band: Arrangement, loudness: number, from: number, to:
   const lastStep = Math.floor(to / STEP)
   for (let step = Math.max(0, Math.floor(from / STEP) - 1); step <= lastStep; step++) {
     const time = swung(step * STEP, swing)
-    if (time <= from || time > to) continue
     notes.push(
       ...drumsAt(band, step, time),
       ...band.parts.flatMap((part) => partAt(band, part, step, time)),
     )
   }
-  return notes.map((note) => ({ ...note, loudness: note.loudness * band.loudness * loudness }))
+  return notes
+    .filter(({ time }) => time > from && time <= to)
+    .map((note) => ({ ...note, loudness: note.loudness * band.loudness * loudness }))
 }
 
 function drumsAt({ drums, fill }: Arrangement, step: number, time: number): Note[] {
@@ -38,8 +42,19 @@ function drumsAt({ drums, fill }: Arrangement, step: number, time: number): Note
   const isFill = fill && bar % BARS_TO_FILL === BARS_TO_FILL - 1
   const lines = Object.entries(isFill ? { ...drums, ...fill } : drums) as [Drum, string][]
   return lines.flatMap(([drum, line]) => {
-    const hit = HITS[signAt(line, step)]
+    const sign = signAt(line, step)
+    if (/[2-4]/.test(sign)) return roll(drum, time, Number(sign))
+    const hit = HITS[sign]
     return hit ? [bandNote('Drums', drum, time, hit)] : []
+  })
+}
+
+/** Several quick hits in the time of one, as only a machine can play them. */
+function roll(drum: Drum, time: number, count: number): Note[] {
+  return Array.from({ length: count }, (_, i) => {
+    const loudness = HITS.x! * (ROLL_START + ((1 - ROLL_START) * i) / count)
+    const length = STEP / count
+    return { ...bandNote('Drums', drum, time + i * length, loudness), length }
   })
 }
 

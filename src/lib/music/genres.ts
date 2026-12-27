@@ -1,9 +1,9 @@
-import type { Timing } from '../lights/pattern.ts'
+import type { Places, Timing } from '../lights/pattern.ts'
 import type { Drum, Kit } from './drums.ts'
 import { chordsNamed, type Chord } from './harmony.ts'
 import type { Space } from './room.ts'
 import type { Sound } from './sounds.ts'
-import type { Part, Tracks } from './track.ts'
+import type { Part, Track, Tracks } from './track.ts'
 import { AMBIENT, DARK, DREAMY } from './tracks/ambient.ts'
 import { CHIPTUNE } from './tracks/chiptune.ts'
 import { CLASSICAL } from './tracks/classical.ts'
@@ -67,6 +67,8 @@ export interface Arrangement {
   lights: Record<Tune, Player>
   kit: Kit
   drums: Partial<Record<Drum, string>>
+  /** Where lights that play a drum or the bass can be, if the genre loops. */
+  places: Partial<Record<Drum | 'bass', Places>>
   fill?: Partial<Record<Drum, string>>
   parts: Part[]
   /** How loud the band is next to the lights. */
@@ -98,21 +100,21 @@ const LONELY: Genre = {
 export const GENRES = {
   hiphop: {
     name: 'Hip hop',
-    timing: { grid: 1, shift: 0, swing: 0.3 },
+    timing: { grid: 1, shift: 0, swing: 0.3, loops: true },
     lights: {
-      bell: { name: 'Vibraphone', sound: 'vibes', range: [60, 81] },
+      bell: { name: 'Electric piano', sound: 'electricPiano', range: [57, 76] },
       pluck: { name: 'Jazz guitar', sound: 'cleanGuitar', range: [52, 74] },
-      marimba: { name: 'Electric piano', sound: 'electricPiano', range: [57, 76] },
-      pad: { name: 'Horns', sound: 'horns' },
-      bass: { name: 'Upright bass', sound: 'uprightBass' },
-      lead: { name: 'Trumpet', sound: 'trumpet', range: [60, 77] },
-      strum: { name: 'Nylon guitar', sound: 'nylonGuitar', range: [52, 74] },
-      chime: { name: 'Music box', sound: 'musicBox', range: [69, 88] },
-      choir: { name: 'Voices', sound: 'voices' },
-      keys: { name: 'Piano', sound: 'piano', range: [55, 76] },
+      marimba: { name: 'Vibraphone', sound: 'vibes', range: [60, 81] },
+      pad: { name: 'Soul strings', sound: 'tapeStrings' },
+      bass: { name: '808 bass', sound: 'boom' },
+      lead: { name: 'Whistle synth', sound: 'whistle', range: [72, 91] },
+      strum: { name: 'Brass hit', sound: 'brassHit', range: [53, 74] },
+      chime: { name: 'Cold bell', sound: 'glassBell', range: [72, 91] },
+      choir: { name: 'Vocal chop', sound: 'vocalChop' },
+      keys: { name: 'Chopped keys', sound: 'choppedKeys', range: [55, 76] },
     },
-    kit: 'dusty',
-    space: { walls: 'room', echo: 0.35, crackle: 0.5, tone: 9000 },
+    kit: 'sampler',
+    space: { walls: 'room', echo: 0.24, crackle: 0.5, tone: 12_000 },
     tracks: HIPHOP,
   },
 
@@ -480,10 +482,24 @@ function arrange({ timing, lights, kit, space, tracks }: Genre, id: string): Arr
     lights,
     kit,
     ...track,
+    places: timing.loops ? placesOf(track.drums) : {},
     chords: chordsNamed(chords),
     timing: { ...timing, swing },
     space: { ...space, volume, ...changes },
   }
+}
+
+/** The lights hit a drum where the beat of the track has it, and the bass goes along with the kick. */
+function placesOf({ kick, snare, clap, rim, hat, shaker }: Track['drums']): Arrangement['places'] {
+  const backbeat = snare ?? clap ?? rim
+  const lines = { kick, bass: kick, snare: backbeat, clap: clap ?? backbeat, hat: hat ?? shaker }
+  return Object.fromEntries(
+    Object.entries(lines).flatMap(([name, line]) => {
+      const signs = [...(line ?? '').replaceAll(' ', '')]
+      const steps = signs.flatMap((sign, step) => (/[.o]/.test(sign) ? [] : [step]))
+      return steps.length ? [[name, { steps, length: signs.length }]] : []
+    }),
+  )
 }
 
 export const hasBand = ({ parts }: Arrangement) => parts.length > 0

@@ -1,4 +1,5 @@
 import {
+  driven,
   fading,
   filter,
   hiss,
@@ -317,6 +318,60 @@ export const SOUNDS = {
     tone(hit, 'sine', frequency, held + 0.06, level(hit, 1.3))
     hold(hit, 0.098, held, 0.008, 0.05)
   },
+
+  // Hip hop
+
+  boom: boom({}),
+  slidingBoom: boom({ slide: 12 }),
+  /** A chord player's hand on an old record: dull, a little out of tune, and cut off at once. */
+  choppedKeys(hit) {
+    const { frequency } = hit
+    const held = Math.min(1.6, Math.max(0.14, hit.length * 0.92))
+    const record = filter(hit, 'lowpass', 2300)
+    const waves = [
+      tone(hit, 'triangle', frequency, held + 0.03, record, -5),
+      tone(hit, 'sine', frequency * 2, held + 0.03, level(hit, 0.45, record), 6),
+      tone(hit, 'sawtooth', frequency, held + 0.03, level(hit, 0.28, record), 4),
+    ]
+    vibrato(hit, 0.9, held + 0.03, 14, waves)
+    hold(hit, 0.17, held, 0.004, 0.02)
+  },
+  /** A singer cut down to one short "ah" that slides up to its note. */
+  vocalChop(hit) {
+    const held = Math.min(0.34, Math.max(0.16, hit.length))
+    const wave = sungWave(hit.room, hit.frequency)
+    for (const detune of [-9, 8]) {
+      const singer = tone(hit, wave, hit.frequency * 0.84, held + 0.05, hit.volume, detune)
+      singer.frequency.exponentialRampToValueAtTime(hit.frequency, hit.when + 0.07)
+    }
+    hold(hit, 0.29, held, 0.012, 0.04)
+  },
+  whistle: synth({
+    waves: ['triangle', 'sine'],
+    detune: 4,
+    opens: [6, 6, 0.1],
+    swell: 0.03,
+    release: 0.12,
+    shortest: 0.22,
+    level: 0.09,
+    wobble: 5.4,
+    slide: -5,
+  }),
+  brassHit: synth({
+    waves: ['sawtooth', 'sawtooth'],
+    detune: 11,
+    opens: [2, 6, 0.05],
+    ring: 0.5,
+    level: 0.2,
+    notes: [0, 12],
+  }),
+  cowbell(hit) {
+    const metal = filter(hit, 'bandpass', hit.frequency * 1.9)
+    tone(hit, 'square', hit.frequency, 0.36, metal)
+    tone(hit, 'square', hit.frequency * 1.48, 0.36, level(hit, 0.6, metal))
+    ringOut(hit, 0.3, 0.34)
+  },
+
   piano(hit) {
     const { frequency, when } = hit
     const strings = filter(hit, 'lowpass', frequency * 8)
@@ -519,6 +574,25 @@ function synth(how: {
     if (how.wobble) vibrato(hit, how.wobble, seconds, 8.6, oscillators)
     if (how.ring) ringOut(hit, how.level, how.ring)
     else hold(hit, how.level, held, how.swell!, how.release!)
+  }
+}
+
+/** The bass of an 808 drum machine: a kick drum that keeps ringing at the pitch of the note. */
+function boom({ slide = 0 }: { slide?: number }) {
+  return (hit: Hit) => {
+    const { frequency, when } = hit
+    const held = Math.min(1.8, Math.max(0.3, hit.length))
+    const body = driven(hit, 2.6)
+    const fall = level(hit, 1, body)
+    fall.gain.setValueAtTime(1, when)
+    fall.gain.exponentialRampToValueAtTime(0.25, when + held + 0.08)
+    const wave = tone(hit, 'sine', frequency * 2.4, held + 0.08, fall)
+    wave.frequency.exponentialRampToValueAtTime(frequency, when + 0.045)
+    if (slide) {
+      wave.frequency.setValueAtTime(frequency, when + held * 0.45)
+      wave.frequency.exponentialRampToValueAtTime(frequency * 2 ** (slide / 12), when + held * 0.8)
+    }
+    hold(hit, 0.23, held, 0.003, 0.07)
   }
 }
 

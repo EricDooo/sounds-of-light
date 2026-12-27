@@ -8,7 +8,7 @@
   import { colourOf } from '../map/colours.ts'
   import { arrangementOf } from '../music/genres.ts'
   import { instrumentsIn, nameOf, type Instrument } from '../music/instruments.ts'
-  import { instrumentOf, volumeOf } from '../song.ts'
+  import { volumeOf } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
   import { drawLane } from './lane.ts'
   import Slider from './Slider.svelte'
@@ -18,7 +18,7 @@
   const song = $derived(studio.song)
   const look = $derived(LOOKS[song.genre])
   const instruments = $derived(instrumentsIn(arrangementOf(song)))
-  const instrument = $derived(instrumentOf(song, light))
+  const instrument = $derived(studio.instrumentOf(light))
   const isMuted = $derived(song.muted.includes(light.id))
   const isChosen = $derived(song.mode === 'choose')
   const sunset = $derived(isChosen && song.atSunset ? sunsetTime(light) : '')
@@ -35,7 +35,7 @@
     context.scale(sharpness, sharpness)
     const colours = { light: colourOf(light), line: look.land, now: look.accent }
     return everyFrame(() =>
-      drawLane(context, { width, height }, light, studio.timing, studio.time, colours),
+      drawLane(context, { width, height }, light, studio.timingOf(light), studio.time, colours),
     )
   })
 

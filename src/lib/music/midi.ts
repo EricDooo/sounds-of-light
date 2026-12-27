@@ -1,7 +1,6 @@
 import type { Note } from './composer.ts'
-import type { Drum } from './drums.ts'
+import { isDrum, type Drum } from './drums.ts'
 import type { Sound } from './sounds.ts'
-import { isDrum } from './strike.ts'
 
 const TICKS_PER_BEAT = 480
 const TICKS_PER_LIGHT_SECOND = TICKS_PER_BEAT / 2
@@ -62,6 +61,13 @@ const PROGRAMS: Record<Sound, number> = {
   steelGuitar: 25,
   voices: 52,
   wobbleBass: 38,
+  boom: 38,
+  slidingBoom: 38,
+  choppedKeys: 4,
+  vocalChop: 54,
+  whistle: 78,
+  brassHit: 61,
+  cowbell: 113,
   piano: 0,
   steelDrum: 114,
   xylophone: 13,
@@ -147,7 +153,8 @@ function playerTrack(notes: Note[], channels: Map<Note['sound'], number>): numbe
 function groupByPlayer(notes: Note[]): Note[][] {
   const groups = new Map<string, Note[]>()
   for (const note of notes) {
-    const player = note.light?.id ?? note.track
+    // A light that changes between a drum and a tune along the way gets a track for each.
+    const player = `${note.light?.id ?? note.track} ${isDrum(note.sound)}`
     const group = groups.get(player)
     if (group) group.push(note)
     else groups.set(player, [note])

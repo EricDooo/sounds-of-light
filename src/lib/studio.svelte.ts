@@ -8,8 +8,10 @@ import {
   wholeSong,
 } from './hearing.ts'
 import type { Light } from './lights/light.ts'
+import type { Timing } from './lights/pattern.ts'
 import { allLights, lightsIn, placeOf } from './lights/world.ts'
 import { timingOf, type Voice } from './music/composer.ts'
+import { beatKeepers } from './music/beat-keepers.ts'
 import { arrangementOf, firstTrack, type GenreId } from './music/genres.ts'
 import { BEAT } from './music/harmony.ts'
 import type { Instrument } from './music/instruments.ts'
@@ -22,6 +24,7 @@ import {
   asPlayed,
   balancedMix,
   hasBackingTrack,
+  instrumentOf,
   LIGHTS,
   picksOf,
   ROUTE_POINTS,
@@ -50,8 +53,7 @@ export class Studio {
 
   readonly isFull = $derived(this.song.picked.length >= this.song.most)
   readonly canUndo = $derived(this.before !== null)
-  /** How flashes are moved onto the beat, for the map and the list to flash when the notes play. */
-  readonly timing = $derived(timingOf(arrangementOf(this.song), asPlayed(this.song).inTime))
+  private readonly keepers = $derived(beatKeepers(this.song, this.listed))
   readonly entrances = $derived(
     this.song.atSunset && this.song.mode === 'choose'
       ? sunsetEntrances(picksOf(this.song), new Date())
@@ -67,6 +69,16 @@ export class Studio {
   /** Light seconds since the song started. The lights also blink when nothing plays. */
   get time() {
     return this.player.clock.now()
+  }
+
+  /** What a light plays right now. */
+  instrumentOf(light: Light): Instrument {
+    return this.keepers.get(light.id) ?? instrumentOf(this.song, light)
+  }
+
+  /** How its flashes are moved onto the beat, for the map and the list to flash when the notes play. */
+  timingOf(light: Light): Timing {
+    return timingOf(arrangementOf(this.song), asPlayed(this.song).inTime, this.instrumentOf(light))
   }
 
   /** What can be heard right now. Also keeps the list beside the map up to date. */

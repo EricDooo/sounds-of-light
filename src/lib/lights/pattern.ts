@@ -39,6 +39,20 @@ export function onTheBeat(pattern: Pattern): Pattern {
   return { length, flashes }
 }
 
+/** Makes a pattern last one, two, four or more beats, so that all of them together come round again as one loop. */
+export function asLoop(pattern: Pattern): Pattern {
+  const nearest = 2 ** Math.round(Math.log2(pattern.length))
+  const lastStart = Math.max(...pattern.flashes.map(({ start }) => start))
+  const shortest = 2 ** Math.ceil(Math.log2(lastStart + STEP)) // no flash gets lost
+  const length = Math.max(nearest, shortest)
+  if (length === pattern.length) return pattern
+  const flashes = pattern.flashes.map((flash) => ({
+    ...flash,
+    duration: Math.min(flash.duration, length - flash.start),
+  }))
+  return { length, flashes }
+}
+
 /** How far into its pattern a light is, from 0 up to the length of the pattern. */
 export function phaseAt(pattern: Pattern, offset: number, time: number): number {
   const phase = (time + offset) % pattern.length
@@ -59,30 +73,64 @@ export interface Timing {
   shift: number
   /** How late every other sixteenth note comes, as a part of one. */
   swing: number
+  /** Whether every pattern is made to fit into a loop. */
+  loops?: boolean
+  /** The only sixteenth notes that a flash can be moved to. Usually it can be any of them. */
+  places?: Places
+}
+
+/** Some of the sixteenth notes in a bar or two, such as the ones where a beat has its snare. */
+export interface Places {
+  steps: number[]
+  /** After this many sixteenth notes they start over. */
+  length: number
 }
 
 interface Flashing {
   pattern: Pattern
   beatPattern: Pattern
+  loopPattern: Pattern
   offset: number
+}
+
+/** The pattern that a light really plays. */
+export function patternIn({ inTime, loops }: Timing, light: Flashing): Pattern {
+  if (!inTime) return light.pattern
+  return loops ? light.loopPattern : light.beatPattern
 }
 
 /** Every flash that starts after `from`, up to and including `to`, with its place in the pattern. */
 export function flashesBetween(light: Flashing, timing: Timing, from: number, to: number) {
-  const { length, flashes } = timing.inTime ? light.beatPattern : light.pattern
-  // Moving a flash onto the beat can bring it here from the round before or after.
-  const firstRound = Math.floor((from + light.offset) / length) - 1
-  const lastRound = Math.floor((to + light.offset) / length) + 1
+  const { length, flashes } = patternIn(timing, light)
+  const places = timing.inTime ? timing.places : undefined
+  // Moving a flash onto the beat can bring it here from the round before or after, or from further away.
+  const furthest = places ? places.length * STEP : 0
+  const firstRound = Math.floor((from - furthest + light.offset) / length) - 1
+  const lastRound = Math.floor((to + furthest + light.offset) / length) + 1
 
   const found: { time: number; duration: number; index: number; isDash?: boolean }[] = []
   for (let round = firstRound; round <= lastRound; round++) {
     const start = startOf(round * length - light.offset, length, timing)
     flashes.forEach((flash, index) => {
-      const time = timing.inTime ? swung(start + flash.start, timing.swing) : start + flash.start
-      if (time > from && time <= to) found.push({ ...flash, time, index })
+      const exact = start + flash.start
+      const moved = places ? nearestPlace(exact, places) : exact
+      const time = timing.inTime ? swung(moved, timing.swing) : moved
+      if (time <= from || time > to) return
+      const isTaken = places && found.some((other) => other.time === time)
+      if (!isTaken) found.push({ ...flash, time, index })
     })
   }
   return found
+}
+
+function nearestPlace(time: number, { steps, length }: Places): number {
+  const step = Math.round(time / STEP)
+  const start = Math.floor(step / length) * length
+  const around = [-length, 0, length].flatMap((round) =>
+    steps.map((place) => start + round + place),
+  )
+  const distance = (place: number) => Math.abs(place - step)
+  return around.reduce((best, place) => (distance(place) < distance(best) ? place : best)) * STEP
 }
 
 /** Lights that flash faster than the grid would all end up in the same spot, so they keep their own time. */
@@ -98,7 +146,7 @@ export function swung(time: number, swing: number): number {
 }
 
 export function isLitAt(light: Flashing, timing: Timing, time: number): boolean {
-  const { flashes } = timing.inTime ? light.beatPattern : light.pattern
+  const { flashes } = patternIn(timing, light)
   const longest = Math.max(...flashes.map(({ duration }) => duration))
   return flashesBetween(light, timing, time - longest, time).some(
     (flash) => time < flash.time + flash.duration,

@@ -3,6 +3,7 @@ import type { Light } from './lights/light.ts'
 import { sunsetAt } from './lights/sunset.ts'
 import { lightById, lightsAround } from './lights/world.ts'
 import { bandNotes } from './music/band.ts'
+import { beatKeepers } from './music/beat-keepers.ts'
 import { lightNotes, type Note, type Voice } from './music/composer.ts'
 import { arrangementOf } from './music/genres.ts'
 import { BAR } from './music/harmony.ts'
@@ -12,7 +13,13 @@ const SONG_LENGTH = 32 * BAR
 /** How long it takes until every light is on, when they come on at sunset. */
 const SUNSET_LENGTH = 12 * BAR
 const PICKED_LOUDNESS = 0.85
+/** A beat needs its drums, even if the light that plays them is at the edge of the ring. */
+const KEEPER_LOUDNESS = { quietest: 0.7, loudest: 0.9 }
+/** The lights that are left for the tune have to be heard over that beat. */
+const TUNE_OVER_BEAT = 1.2
 const WIDEST_PAN = 0.8
+/** Drums and basses are closer to the middle, as on any record. */
+const KEEPER_PAN = 0.3
 /** Lights closer together than this, in degrees, aren't spread all the way from left to right. */
 const NARROWEST_SPREAD = 3
 /** With more lights than this, each one gets softer, so that all of them together don't get louder. */
@@ -25,9 +32,20 @@ export type Entrances = Map<string, number>
 export function voicesAt(song: Song, time: number, entrances: Entrances): Voice[] {
   const voices = song.mode === 'choose' ? pickedVoices(song, entrances) : ringVoices(song, time)
   const share = Math.min(1, (CROWD / voices.length) ** 0.7)
+  const keepers = beatKeepers(
+    song,
+    voices.map((voice) => voice.light),
+  )
   return voices.map((voice) => {
     const volume = song.muted.includes(voice.light.id) ? 0 : volumeOf(song, voice.light) / 100
-    return { ...voice, loudness: voice.loudness * volume * share }
+    const role = keepers.get(voice.light.id)
+    if (!role) {
+      const above = keepers.size ? TUNE_OVER_BEAT : 1
+      return { ...voice, loudness: voice.loudness * volume * share * above }
+    }
+    const { quietest, loudest } = KEEPER_LOUDNESS
+    const loudness = clamp(voice.loudness, quietest, loudest) * volume
+    return { ...voice, instrument: role, loudness, pan: voice.pan * KEEPER_PAN }
   })
 }
 

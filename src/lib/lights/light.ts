@@ -1,7 +1,7 @@
 import type { Instrument } from '../music/instruments.ts'
 import { inWords } from './chart.ts'
 import { morsePattern, toMorse } from './morse.ts'
-import { fromDurations, onTheBeat, STEP, type Pattern } from './pattern.ts'
+import { asLoop, fromDurations, onTheBeat, STEP, type Pattern } from './pattern.ts'
 import type { BeaconRow, LightRow } from './world-file.ts'
 
 export type Colour = 'white' | 'red' | 'green' | 'yellow'
@@ -19,9 +19,10 @@ export interface Light {
   colour: Colour | 'radio'
   /** How far away it can be seen, in kilometres. */
   reach: number
-  /** The pattern as it is on the chart, and the same one moved onto the beat. */
+  /** The pattern as it is on the chart, the same one moved onto the beat, and that one as a loop. */
   pattern: Pattern
   beatPattern: Pattern
+  loopPattern: Pattern
   /** Where in its pattern the light is when a song starts. Charts don't record this, so it is made up. */
   offset: number
   /** Whether the lengths of the flashes are a guess. */
@@ -54,6 +55,7 @@ export function lighthouse(row: LightRow, countries: string[]): Light {
     isExact,
   ] = row
   const pattern = fromDurations(durations)
+  const beatPattern = onTheBeat(pattern)
   return {
     id,
     kind: 'lighthouse',
@@ -65,7 +67,8 @@ export function lighthouse(row: LightRow, countries: string[]): Light {
     colour,
     reach: range * KM_PER_NAUTICAL_MILE,
     pattern,
-    beatPattern: onTheBeat(pattern),
+    beatPattern,
+    loopPattern: asLoop(beatPattern),
     offset: startingPoint(id),
     isGuess: !isExact,
     isQuick: character.includes('Q'),
@@ -90,6 +93,7 @@ export function airport(row: BeaconRow, countries: string[]): Light {
     reach: 14,
     pattern,
     beatPattern: pattern,
+    loopPattern: asLoop(pattern),
     offset: 0, // starting together, beacons of different lengths drift apart
     isGuess: false,
     isQuick: false,

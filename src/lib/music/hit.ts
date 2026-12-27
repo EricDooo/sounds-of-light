@@ -84,6 +84,19 @@ export function level({ room, volume }: Hit, gain: number, output: AudioNode = v
   return node
 }
 
+const DRIVEN = new Float32Array(1025).map((_, i) => Math.tanh((i / 512 - 1) * 4) / Math.tanh(4))
+
+/**
+ * Turned up until it distorts. That adds overtones to a low tone, and those are all that the speaker of a phone or a
+ * laptop can play of it. `drive` goes up to 4.
+ */
+export function driven(hit: Hit, drive: number, output: AudioNode = hit.volume): GainNode {
+  const shaper = hit.room.audio.createWaveShaper()
+  shaper.curve = DRIVEN
+  shaper.connect(output)
+  return level(hit, drive / 4, shaper)
+}
+
 /** A level that starts high and falls to nothing. */
 export function fading(hit: Hit, gain: number, seconds: number, output?: AudioNode): GainNode {
   const node = level(hit, gain, output)

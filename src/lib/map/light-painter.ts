@@ -15,7 +15,9 @@ export interface Scene {
   waiting: Set<string>
   /** Light seconds since the song started. */
   time: number
-  timing: Timing
+  inTime: boolean
+  /** How the flashes of a light that plays are moved onto the beat. */
+  timingOf: (light: Light) => Timing
   /** From 0 to 1. */
   fog: number
   ring: { place: Place; radius: number } | null
@@ -153,9 +155,9 @@ export class LightPainter {
 }
 
 /** Only the lights that play have to flash exactly with their notes. This is quicker for the hundreds of others. */
-function isLitNow(light: Light, { playing, timing, time }: Scene): boolean {
-  if (playing.has(light.id)) return isLitAt(light, timing, time)
-  const pattern = timing.inTime ? light.beatPattern : light.pattern
+function isLitNow(light: Light, { playing, inTime, timingOf, time }: Scene): boolean {
+  if (playing.has(light.id)) return isLitAt(light, timingOf(light), time)
+  const pattern = inTime ? light.beatPattern : light.pattern
   return isLit(pattern, phaseAt(pattern, light.offset, time))
 }
 

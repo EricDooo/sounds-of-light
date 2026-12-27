@@ -4,7 +4,6 @@
   import { colourOf } from '../map/colours.ts'
   import { arrangementOf } from '../music/genres.ts'
   import { nameOf } from '../music/instruments.ts'
-  import { instrumentOf } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
 
   let { studio }: { studio: Studio } = $props()
@@ -40,7 +39,7 @@
   })
 
   function factsOf(light: Light): [string, string][] {
-    const sound = nameOf(instrumentOf(studio.song, light), arrangementOf(studio.song))
+    const sound = nameOf(studio.instrumentOf(light), arrangementOf(studio.song))
     const plays: [string, string] = ['Plays', sound]
     const position: [string, string] = ['Position', inDegrees(light)]
     // How far a beacon can be seen isn't on any list.
