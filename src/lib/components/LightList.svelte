@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { explain } from '../explaining.svelte.ts'
   import type { Light } from '../lights/light.ts'
   import { LIGHTS, RING_SIZES } from '../song.ts'
   import { lightsNamed, type Studio } from '../studio.svelte.ts'
   import LightRow from './LightRow.svelte'
+  import Slider from './Slider.svelte'
 
   let { studio, onfull }: { studio: Studio; onfull: () => void } = $props()
 
@@ -39,7 +41,12 @@
     {/if}
   </h2>
   {#if isChoosing}
-    <button onclick={() => studio.surprise()}>Surprise me</button>
+    <button
+      onclick={() => studio.surprise()}
+      {@attach explain('Picks a mix of lights from the part of the world on the map.')}
+    >
+      Surprise me
+    </button>
     {#if studio.canUndo}
       <button onclick={() => studio.undo()}>Undo</button>
     {:else}
@@ -50,25 +57,27 @@
 
 <div class="sizes">
   {#if !isChoosing}
-    <label>
-      Ring size
-      <input
-        type="range"
-        min="0"
-        max={RING_SIZES.length - 1}
-        value={RING_SIZES.findIndex((size) => size >= studio.song.ring.radius)}
-        aria-valuetext="{studio.song.ring.radius} km"
-        oninput={(event) =>
-          (studio.song.ring.radius = RING_SIZES[event.currentTarget.valueAsNumber]!)}
-      />
-      <output>{studio.song.ring.radius} km</output>
-    </label>
+    <Slider
+      name="Ring size"
+      explanation="How far from its middle the ring hears lights. Make it small to pick out a single one."
+      unit="km"
+      min={RING_SIZES[0]!}
+      max={RING_SIZES.at(-1)!}
+      stops={RING_SIZES}
+      value={studio.song.ring.radius}
+      onchange={(radius) => (studio.song.ring.radius = radius)}
+    />
   {/if}
-  <label title="How many lights can play at once">
-    Max lights
-    <input type="range" min={LIGHTS.fewest} max={LIGHTS.most} bind:value={studio.song.most} />
-    <output>{studio.song.most}</output>
-  </label>
+  <Slider
+    name="Max lights"
+    explanation={isChoosing
+      ? 'The most lights your song can have.'
+      : 'The most lights that can play at once. The ones nearest to the middle go first.'}
+    min={LIGHTS.fewest}
+    max={LIGHTS.most}
+    value={studio.song.most}
+    onchange={(most) => (studio.song.most = most)}
+  />
 </div>
 
 {#if isChoosing}
@@ -79,7 +88,9 @@
       aria-label="Add a light by name"
       bind:value={wanted}
     />
-    <label title="The lights come on one by one, in the order it gets dark there tonight">
+    <label
+      {@attach explain('The lights come on one by one, in the order it gets dark there tonight.')}
+    >
       <input type="checkbox" bind:checked={studio.song.atSunset} />Start at sunset
     </label>
   </div>
@@ -107,7 +118,13 @@
 </ul>
 
 {#if !isChoosing && lights.length}
-  <button class="keep" onclick={() => studio.keepRing()}>Keep these lights as a song</button>
+  <button
+    class="keep"
+    onclick={() => studio.keepRing()}
+    {@attach explain('Puts these lights under Choose, where you can add others and take some out.')}
+  >
+    Keep these lights as a song
+  </button>
 {/if}
 
 <style>
@@ -126,23 +143,8 @@
   }
 
   .sizes {
+    --columns: 5em minmax(0, 1fr) 4em;
     padding: 0 18px 8px;
-  }
-
-  .sizes label {
-    display: grid;
-    grid-template-columns: 5em minmax(0, 1fr) 3.4em;
-    height: 34px;
-  }
-
-  .sizes input {
-    width: 100%;
-  }
-
-  output {
-    color: var(--soft);
-    font-variant-numeric: tabular-nums;
-    text-align: right;
   }
 
   .search {

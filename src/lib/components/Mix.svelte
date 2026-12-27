@@ -1,76 +1,88 @@
 <script lang="ts">
+  import { explain } from '../explaining.svelte.ts'
   import { genreOf, hasBand } from '../music/genres.ts'
   import { TEMPO } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
+  import Slider from './Slider.svelte'
 
   let { studio }: { studio: Studio } = $props()
 
   const song = $derived(studio.song)
+
+  /** Some settings do nothing in real time. */
+  const unlessReal = (explanation: string) =>
+    song.realTime ? `${explanation} Real time switches it off.` : explanation
 </script>
 
 <div>
   <button
     aria-pressed={song.realTime}
-    title="Every light at its true speed, without the band"
     onclick={() => studio.setRealTime(!song.realTime)}
+    {@attach explain(
+      'Plays every light at its true speed, just as it flashes at sea. The band is silent and nothing is moved onto the beat.',
+    )}
   >
     Real time
   </button>
 
-  <label class:off={song.realTime}>
-    Tempo
-    <input
-      type="range"
-      disabled={song.realTime}
-      min={TEMPO.slowest}
-      max={TEMPO.fastest}
-      value={song.beatsPerMinute}
-      oninput={(event) => studio.setTempo(event.currentTarget.valueAsNumber)}
-    />
-    <output>{song.beatsPerMinute}</output>
-  </label>
+  <Slider
+    name="Tempo"
+    explanation={unlessReal('How fast the music plays, in beats a minute.')}
+    disabled={song.realTime}
+    min={TEMPO.slowest}
+    max={TEMPO.fastest}
+    value={song.beatsPerMinute}
+    onchange={(tempo) => studio.setTempo(tempo)}
+  />
 
   {#if hasBand(genreOf(song.genre))}
-    <label class:off={song.realTime}>
-      Band
-      <input
-        type="range"
-        disabled={song.realTime}
-        min="0"
-        max="100"
-        step="5"
-        bind:value={song.band}
-      />
-      <output>{song.band}</output>
-    </label>
+    <Slider
+      name="Band"
+      explanation={unlessReal(
+        'How loud the drums, bass and chords behind the lights are. At 0 you hear only the lights.',
+      )}
+      disabled={song.realTime}
+      min={0}
+      max={100}
+      step={5}
+      value={song.band}
+      onchange={(band) => (song.band = band)}
+    />
   {/if}
 
-  <label>
-    Fog
-    <input
-      type="range"
-      min="0"
-      max="100"
-      step="5"
-      value={song.fog}
-      oninput={(event) => studio.setFog(event.currentTarget.valueAsNumber)}
-    />
-    <output>{song.fog}</output>
-  </label>
+  <Slider
+    name="Fog"
+    explanation="Makes everything sound far away, dull and full of echo."
+    min={0}
+    max={100}
+    step={5}
+    value={song.fog}
+    onchange={(fog) => studio.setFog(fog)}
+  />
 
-  <label class:off={song.realTime}>
+  <label
+    class:off={song.realTime}
+    {@attach explain(
+      unlessReal('Moves every flash onto the beat. Without it, each light keeps its own rhythm.'),
+    )}
+  >
     <input type="checkbox" disabled={song.realTime} bind:checked={song.inTime} />On the beat
   </label>
-  <label title="The radio beacons of airports play the drums">
+  <label
+    {@attach explain(
+      'Adds the beacons of airports. They send their name in Morse code, which plays as drums.',
+    )}
+  >
     <input type="checkbox" bind:checked={song.airports} />Airports
   </label>
 </div>
 
 <style>
   div {
+    --columns: auto 62px auto;
     display: flex;
     flex-wrap: wrap;
-    gap: 0 14px;
+    gap: 0 12px;
     justify-content: space-between;
     align-items: center;
   }
@@ -93,35 +105,20 @@
     background: var(--accent);
   }
 
-  input[type='range'] {
-    width: 68px;
-  }
-
-  output {
-    min-width: 1.6em;
-    color: var(--soft);
-    font-variant-numeric: tabular-nums;
-  }
-
   @media (max-width: 520px) {
     div {
+      --columns: 3.4em minmax(0, 1fr) 3em;
       display: grid;
       grid-template-columns: 1fr 1fr;
     }
 
+    button,
+    div > :global(div) {
+      grid-column: 1 / -1;
+    }
+
     button {
-      grid-column: 1 / -1;
       margin-bottom: 6px;
-    }
-
-    label:has([type='range']) {
-      display: grid;
-      grid-template-columns: 3.4em minmax(0, 1fr) 2em;
-      grid-column: 1 / -1;
-    }
-
-    input[type='range'] {
-      width: 100%;
     }
   }
 </style>

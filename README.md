@@ -15,7 +15,7 @@ Lives at https://ericdoo.com/soundsoflight/. Made with SvelteKit and TypeScript.
 - **Start at sunset:** the chosen lights come on one by one, in the order it gets dark there tonight
 - **Max lights:** how many can play at once, from 1 to 50. Usually it is 12
 - **Airports:** airport beacons send their name in Morse code, which plays as drums
-- **Tempo, band and fog** change the whole song
+- **Tempo, band and fog** change the whole song. Every slider also takes a typed number, and resting the mouse on a setting explains it
 - Songs can be saved in the browser, shared as a link, or downloaded as a MIDI file with one track for each light and each part of the band
 
 ## Develop

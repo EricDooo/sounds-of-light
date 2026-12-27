@@ -10,6 +10,7 @@
   import { instrumentOf, volumeOf } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
   import { drawLane } from './lane.ts'
+  import Slider from './Slider.svelte'
 
   let { light, studio }: { light: Light; studio: Studio } = $props()
 
@@ -66,15 +67,6 @@
           <option value={id}>{name}</option>
         {/each}
       </select>
-      <input
-        type="range"
-        min="0"
-        max="100"
-        step="5"
-        aria-label="Volume of {light.name}"
-        value={volumeOf(song, light)}
-        oninput={(event) => studio.setVolume(light, event.currentTarget.valueAsNumber)}
-      />
       <button aria-pressed={isMuted} onclick={() => studio.toggleMute(light)}>
         {isMuted ? 'Unmute' : 'Mute'}
       </button>
@@ -83,6 +75,18 @@
           Remove
         </button>
       {/if}
+      <div class="volume">
+        <Slider
+          name="Volume"
+          fullName="Volume of {light.name}"
+          explanation="How loud this light is."
+          min={0}
+          max={100}
+          step={5}
+          value={volumeOf(song, light)}
+          onchange={(volume) => studio.setVolume(light, volume)}
+        />
+      </div>
     </div>
   {/if}
 </li>
@@ -146,7 +150,7 @@
     flex-wrap: wrap;
     gap: 6px;
     align-items: center;
-    padding: 6px 18px 14px;
+    padding: 6px 18px 8px;
     background: var(--sea);
   }
 
@@ -162,9 +166,8 @@
     min-width: 0;
   }
 
-  .details input {
-    flex: 1 1 60px;
-    min-width: 0;
-    margin: 0 6px;
+  .volume {
+    --columns: auto minmax(0, 1fr) auto;
+    flex: 1 0 100%;
   }
 </style>

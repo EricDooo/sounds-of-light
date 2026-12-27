@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { explain } from '../explaining.svelte.ts'
   import type { Studio } from '../studio.svelte.ts'
 
   let { studio }: { studio: Studio } = $props()
@@ -56,9 +57,17 @@
       aria-label="Name of the song"
       bind:value={studio.song.title}
     />
-    <button>Save</button>
-    <button type="button" onclick={share}>Share</button>
-    <button type="button" title="Download the song as a MIDI file" onclick={download}>MIDI</button>
+    <button {@attach explain('Keeps the song in this browser.')}>Save</button>
+    <button type="button" onclick={share} {@attach explain('Makes a link that opens this song.')}>
+      Share
+    </button>
+    <button
+      type="button"
+      onclick={download}
+      {@attach explain('Downloads the song as a MIDI file, to open in a music program.')}
+    >
+      MIDI
+    </button>
   </form>
   <p aria-live="polite">{message}</p>
 

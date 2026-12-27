@@ -1,20 +1,33 @@
 <script lang="ts">
+  import { explain } from '../explaining.svelte.ts'
   import type { Mode } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
 
   let { studio }: { studio: Studio } = $props()
 
-  const MODES: { id: Mode; name: string }[] = [
-    { id: 'listen', name: 'Listen in' },
-    { id: 'choose', name: 'Choose' },
-    { id: 'sail', name: 'Sail past' },
+  const MODES: { id: Mode; name: string; explanation: string }[] = [
+    {
+      id: 'listen',
+      name: 'Listen in',
+      explanation: 'Put a ring on a coast and hear the lights inside it.',
+    },
+    {
+      id: 'choose',
+      name: 'Choose',
+      explanation: 'Pick lights from anywhere in the world, one by one.',
+    },
+    {
+      id: 'sail',
+      name: 'Sail past',
+      explanation: 'Draw a route on the sea. A boat follows it and hears each light as it passes.',
+    },
   ]
 </script>
 
 <fieldset>
   <legend>How to pick the lights</legend>
-  {#each MODES as { id, name } (id)}
-    <label>
+  {#each MODES as { id, name, explanation } (id)}
+    <label {@attach explain(explanation, { onTap: false })}>
       <input
         type="radio"
         name="mode"

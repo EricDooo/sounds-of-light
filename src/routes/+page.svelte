@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import { onMount } from 'svelte'
+  import Explanation from '#lib/components/Explanation.svelte'
   import GenreCrate from '#lib/components/GenreCrate.svelte'
   import LightList from '#lib/components/LightList.svelte'
   import Mix from '#lib/components/Mix.svelte'
@@ -146,6 +147,8 @@
     <PlayButton {studio} />
     <GenreCrate {studio} />
   </footer>
+
+  <Explanation />
 </main>
 
 <style>
