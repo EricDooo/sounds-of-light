@@ -1,5 +1,5 @@
 import type { Note } from './composer.ts'
-import { genreOf, type GenreId } from './genres.ts'
+import type { Arrangement } from './genres.ts'
 import { LightClock, pageSeconds, speedOf } from './light-clock.ts'
 import { buildRoom, fadeIn, fadeOut, type Room } from './room.ts'
 import { strike } from './strike.ts'
@@ -23,7 +23,7 @@ export class Player {
 
   constructor(
     private notesBetween: (from: number, to: number) => Note[],
-    private genre: GenreId,
+    private band: Arrangement,
     private beatsPerMinute: number,
   ) {
     this.clock = new LightClock(pageSeconds, speedOf(beatsPerMinute))
@@ -36,7 +36,7 @@ export class Player {
     const audio = this.room.audio as AudioContext
     await audio.resume()
     if (!this.isWanted) return
-    this.room.setSpace(genreOf(this.genre).space, this.beatsPerMinute)
+    this.room.setSpace(this.band.space, this.beatsPerMinute)
     this.room.setFog(this.fog)
     fadeIn(this.room)
 
@@ -59,12 +59,12 @@ export class Player {
     if (!this.isWanted) void (this.room?.audio as AudioContext | undefined)?.suspend()
   }
 
-  /** The genre decides how the notes sound. Which notes there are is up to whoever hands them over. */
-  setStyle(genre: GenreId, beatsPerMinute: number) {
-    this.genre = genre
+  /** The arrangement decides how the notes sound. Which notes there are is up to whoever hands them over. */
+  setStyle(band: Arrangement, beatsPerMinute: number) {
+    this.band = band
     this.beatsPerMinute = beatsPerMinute
     this.clock.setSpeed(speedOf(beatsPerMinute))
-    this.room?.setSpace(genreOf(genre).space, beatsPerMinute)
+    this.room?.setSpace(band.space, beatsPerMinute)
   }
 
   setFog(fog: number) {
@@ -79,7 +79,7 @@ export class Player {
     const until = this.clock.now() + ahead * speed
     if (until <= this.handedOver) return
 
-    const { kit } = genreOf(this.genre)
+    const { kit } = this.band
     for (const note of this.notesBetween(this.handedOver, until)) {
       const when = Math.max(this.room.audio.currentTime, this.clock.realTimeOf(note.time))
       strike(this.room, kit, note, note.length / speed, when)

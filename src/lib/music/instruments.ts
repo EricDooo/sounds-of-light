@@ -1,5 +1,5 @@
 import type { Drum } from './drums.ts'
-import type { Genre, Tune } from './genres.ts'
+import type { Arrangement, Tune } from './genres.ts'
 
 /** What can be chosen for a light. Links hold these words, so they have to stay the same. */
 export type Instrument = Tune | 'kit' | 'kick' | 'clap' | 'shaker'
@@ -18,8 +18,8 @@ export const isInstrument = (text: string): text is Instrument =>
   isTune(text) || Object.hasOwn(DRUMS, text)
 
 /** Everything a light can play in a genre, by the names it has there. */
-export const instrumentsIn = (genre: Genre): [Instrument, string][] => [
-  ...TUNES.map((tune): [Instrument, string] => [tune, genre.lights[tune].name]),
+export const instrumentsIn = ({ lights }: Arrangement): [Instrument, string][] => [
+  ...TUNES.map((tune): [Instrument, string] => [tune, lights[tune].name]),
   ...(Object.entries(DRUMS) as [Instrument, string][]),
 ]
 

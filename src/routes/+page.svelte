@@ -9,6 +9,7 @@
   import PlayButton from '#lib/components/PlayButton.svelte'
   import SeaMap from '#lib/components/SeaMap.svelte'
   import SongShelf from '#lib/components/SongShelf.svelte'
+  import TrackPicker from '#lib/components/TrackPicker.svelte'
   import { downloadWorld, WORLD_FILES } from '#lib/lights/download.ts'
   import { LOOKS, styleOf } from '#lib/looks.ts'
   import { DESTINATIONS, isDestination, WHOLE_WORLD } from '#lib/places.ts'
@@ -135,6 +136,8 @@
     </details>
   </section>
 
+  <div class="tracks"><TrackPicker {studio} /></div>
+
   <aside>
     <ModeTabs {studio} />
     <div class="scroller"><LightList {studio} onfull={() => (triedToOverfill = true)} /></div>
@@ -156,6 +159,7 @@
     display: grid;
     grid-template:
       'map aside' minmax(0, 1fr)
+      'tracks aside' auto
       'mix aside' auto
       'foot foot' auto / minmax(0, 1fr) 390px;
     height: 100%;
@@ -246,6 +250,11 @@
     font-size: 15.5px;
   }
 
+  .tracks {
+    grid-area: tracks;
+    padding: 0 22px;
+  }
+
   .mix {
     grid-area: mix;
     padding: 4px 22px;
@@ -314,6 +323,10 @@
     .scroller,
     aside {
       overflow: visible;
+    }
+
+    .tracks {
+      padding: 0 18px;
     }
 
     .mix {

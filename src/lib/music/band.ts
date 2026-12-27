@@ -1,6 +1,7 @@
 import type { Note } from './composer.ts'
 import type { Drum } from './drums.ts'
-import type { Genre, Part } from './genres.ts'
+import type { Arrangement } from './genres.ts'
+import type { Part } from './track.ts'
 import { BAR, chordAt, lowNote, within, type Chord } from './harmony.ts'
 import { STEP, swung } from '../lights/pattern.ts'
 
@@ -12,24 +13,24 @@ const HITS: Record<string, number> = { X: 1, x: 0.72, o: 0.34 }
 
 /**
  * The band that plays along with the lights. A line has a sign for each sixteenth note, and starts over when it ends:
- * r is the root of the chord, R the same an octave up, 5 and 7 its other notes, x all of them, and - holds the note.
+ * r is the root of the chord, R the same an octave up, 3, 5 and 7 its other notes, x all of them, and - holds the note.
  */
-export function bandNotes(genre: Genre, loudness: number, from: number, to: number): Note[] {
-  const { swing } = genre.timing
+export function bandNotes(band: Arrangement, loudness: number, from: number, to: number): Note[] {
+  const { swing } = band.timing
   const notes: Note[] = []
   const lastStep = Math.floor(to / STEP)
   for (let step = Math.max(0, Math.floor(from / STEP) - 1); step <= lastStep; step++) {
     const time = swung(step * STEP, swing)
     if (time <= from || time > to) continue
     notes.push(
-      ...drumsAt(genre, step, time),
-      ...genre.parts.flatMap((part) => partAt(genre, part, step, time)),
+      ...drumsAt(band, step, time),
+      ...band.parts.flatMap((part) => partAt(band, part, step, time)),
     )
   }
-  return notes.map((note) => ({ ...note, loudness: note.loudness * loudness }))
+  return notes.map((note) => ({ ...note, loudness: note.loudness * band.loudness * loudness }))
 }
 
-function drumsAt({ drums, fill }: Genre, step: number, time: number): Note[] {
+function drumsAt({ drums, fill }: Arrangement, step: number, time: number): Note[] {
   const bar = Math.floor(step / STEPS_IN_BAR)
   const isFill = fill && bar % BARS_TO_FILL === BARS_TO_FILL - 1
   const lines = Object.entries(isFill ? { ...drums, ...fill } : drums) as [Drum, string][]
@@ -39,13 +40,13 @@ function drumsAt({ drums, fill }: Genre, step: number, time: number): Note[] {
   })
 }
 
-function partAt(genre: Genre, part: Part, step: number, time: number): Note[] {
+function partAt(band: Arrangement, part: Part, step: number, time: number): Note[] {
   const sign = signAt(part.line, step)
   if (sign === '.' || sign === '-') return []
   let steps = 1
   while (signAt(part.line, step + steps) === '-') steps++
 
-  const pitches = pitchesFor(part, sign, step, chordAt(genre, step * STEP))
+  const pitches = pitchesFor(part, sign, step, chordAt(band, step * STEP))
   return pitches.map((pitch) => ({
     ...bandNote(part.name, part.sound, time, part.loudness),
     pitch,
@@ -54,15 +55,23 @@ function partAt(genre: Genre, part: Part, step: number, time: number): Note[] {
   }))
 }
 
-function pitchesFor({ plays }: Part, sign: string, step: number, chord: Chord): number[] {
-  if (plays === 'chords') return chord.map((note) => within(note, [55, 66]))
-  if (plays === 'arpeggio') return [within(chord[step % chord.length]!, [72, 83])]
-  const root = lowNote(chord[0]!)
-  if (sign === 'R') return [root + 12]
-  if (sign === '5') return [lowNote(chord[2]!)]
-  if (sign === '7') return [lowNote(chord[3] ?? chord[1]!)]
-  return [root]
+function pitchesFor(part: Part, sign: string, step: number, chord: Chord): number[] {
+  const { plays, octave = 0 } = part
+  if (plays === 'chords') return chord.map((note) => within(note, [55, 66]) + 12 * octave)
+  if (plays === 'arpeggio') return [within(chord[step % chord.length]!, [72, 83]) + 12 * octave]
+  const place = plays === 'bass' ? lowNote : middleNote
+  const up = sign === 'R' ? octave + 1 : octave
+  return [place(noteOf(chord, sign)) + 12 * up]
 }
+
+function noteOf(chord: Chord, sign: string): number {
+  if (sign === '3') return chord[1]!
+  if (sign === '5') return chord[2]!
+  if (sign === '7') return chord[3] ?? chord[1]!
+  return chord[0]!
+}
+
+const middleNote = (note: number) => within(note, [60, 71])
 
 /** The spaces in a line are only there to read it better. */
 function signAt(line: string, step: number): string {

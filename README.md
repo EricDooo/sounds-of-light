@@ -6,7 +6,8 @@ Lives at https://ericdoo.com/soundsoflight/. Made with SvelteKit and TypeScript.
 
 ## What it does
 
-- **Ten genres:** hip hop, lo-fi, funk, house, drum & bass, synthwave, dub, metal, chiptune and ambient. Each has its own drums, bass, chords and sounds for the lights, and its own look. Ambient has no band
+- **Ten genres:** hip hop, lo-fi, funk, house, drum & bass, synthwave, dub, metal, chiptune and ambient. Each has its own sounds for the lights and its own look
+- **Sixty backing tracks:** six for each genre, such as boom bap, trap and drill for hip hop. Each has its own drums, bass, chords and tempo, and the lights follow its chords. In ambient, the first one is no band at all
 - **Real time:** every light at its true speed, with nothing moved onto the beat and no band
 - **Listen in:** drag a ring along the coast, from 2 to 140 km around, and hear the lights inside it
 - **Choose:** pick lights on the map or by name, from any coasts you like, and give each one an instrument and a volume
@@ -37,7 +38,7 @@ Everything runs in the browser. SvelteKit makes one plain page at build time.
 
 1. **Lights** (`src/lib/lights/`): the page downloads the lights and the land once, as two files, and `world.ts` finds the lights in or around a place. Charts write a light as "Fl(2) 10s", two flashes every ten seconds. `chart.ts` turns that into flashes, and `light.ts` picks the pitch and the instrument that suit the light.
 2. **Hearing** (`src/lib/hearing.ts`): which lights can be heard at a moment of the song, and how loud each one is.
-3. **Music** (`src/lib/music/`): `composer.ts` turns flashes into notes that fit the chord of the moment (`harmony.ts`). The same song always gives the same notes, so the player and the MIDI file match. `genres.ts` has everything that makes a genre, and `band.ts` turns its lines into the notes of the band. `player.ts` hands the notes to `strike.ts`, which plays them with the instruments (`sounds.ts`) and drums (`drums.ts`). These are made from plain tones and noise, without recordings. `room.ts` is the echo and everything else that happens to the sound as a whole.
+3. **Music** (`src/lib/music/`): `composer.ts` turns flashes into notes that fit the chord of the moment (`harmony.ts`). The same song always gives the same notes, so the player and the MIDI file match. `genres.ts` has what the lights of a genre sound like, and `tracks/` has its backing tracks. `band.ts` turns the lines of a track into the notes of the band. `player.ts` hands the notes to `strike.ts`, which plays them with the instruments (`sounds.ts`) and drums (`drums.ts`). These are made from plain tones and noise, without recordings. `room.ts` is the echo and everything else that happens to the sound as a whole.
 4. **Map** (`src/lib/map/`): the sea and the land are painted when the map moves, and the lights in every frame. To stay fast, `land-painter.ts` leaves out land beside the window and details too small to see, and the map shows at most 800 lights at once, the strongest first.
 5. **Looks** (`src/lib/looks.ts`): the colours, the lettering and the pattern on the land for each genre, for the page and the map alike. The lights keep their real colours.
 6. **Places** (`src/lib/places.ts`): the coasts in the "Go to" menu, each with a view, a spot for the ring and a boat trip.
@@ -45,8 +46,9 @@ Everything runs in the browser. SvelteKit makes one plain page at build time.
 A song is one plain object (`song.ts`). `studio.svelte.ts` holds the one on the page and everything that can be done with it. The page is `src/routes/+page.svelte` and its parts are in `src/lib/components/`.
 
 - **Light seconds:** patterns are kept in the seconds of the real light. Music runs faster than that: at 90 beats a minute, three times as fast.
-- **A new genre** needs an entry in `genres.ts` and one in `looks.ts`. The tests check that its lines are complete.
-- **Shared links** hold the song after the `#`, which browsers don't send to the server. `sharing.ts` writes and reads them. Saved songs are links too, so old links have to keep working. The first version had moods instead of genres, and two of them live on as hidden genres.
+- **A new backing track** needs an entry in the file of its genre in `src/lib/music/tracks/`, and a button for it appears by itself. The tests check that its lines are complete.
+- **A new genre** needs an entry in `genres.ts`, one in `looks.ts` and a file in `tracks/`.
+- **Shared links** hold the song after the `#`, which browsers don't send to the server. `sharing.ts` writes and reads them. Saved songs are links too, so old links have to keep working, and the names of tracks in the code can't change. The first version had moods instead of genres, and two of them live on as hidden genres.
 
 ## Data
 

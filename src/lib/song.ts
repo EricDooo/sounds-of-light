@@ -1,7 +1,7 @@
 import type { Bounds, Place } from './geography.ts'
 import type { Light } from './lights/light.ts'
 import { lightById, lightsIn, placeOf } from './lights/world.ts'
-import { GENRES, genreOf, hasBand, type GenreId } from './music/genres.ts'
+import { arrangementOf, firstTrack, genreOf, hasBand, type GenreId } from './music/genres.ts'
 import type { Instrument } from './music/instruments.ts'
 import { DESTINATIONS, viewOf, type DestinationId } from './places.ts'
 
@@ -23,6 +23,8 @@ export interface Song {
   volumes: Record<string, number>
   muted: string[]
   genre: GenreId
+  /** The backing track, one of those of the genre. */
+  track: string
   beatsPerMinute: number
   /** How loud the band is, from 0 to 100. */
   band: number
@@ -58,6 +60,7 @@ const STARTER_GENRE = 'hiphop'
 
 export function starterSong(destination: DestinationId = 'scotland'): Song {
   const { start, route, bounds } = DESTINATIONS[destination]
+  const track = firstTrack(STARTER_GENRE)
   return {
     title: '',
     mode: 'listen',
@@ -69,7 +72,8 @@ export function starterSong(destination: DestinationId = 'scotland'): Song {
     volumes: {},
     muted: [],
     genre: STARTER_GENRE,
-    beatsPerMinute: GENRES[STARTER_GENRE].beatsPerMinute,
+    track,
+    beatsPerMinute: genreOf(STARTER_GENRE).tracks[track]!.beatsPerMinute,
     band: USUAL_BAND,
     inTime: true,
     realTime: false,
@@ -121,7 +125,10 @@ export function balancedMix(lights: Light[], most: number): string[] {
 export const picksOf = (song: Song) => song.picked.slice(0, song.most)
 
 export const instrumentOf = (song: Song, light: Light) =>
-  song.instruments[light.id] ?? (hasBand(genreOf(song.genre)) ? inBand(light) : light.instrument)
+  song.instruments[light.id] ?? (isForBands(song.genre) ? inBand(light) : light.instrument)
+
+/** In ambient the lights come first, whether something plays behind them or not. */
+const isForBands = (genre: GenreId) => hasBand(arrangementOf({ genre, track: firstTrack(genre) }))
 
 const OFTEN = 5 // light seconds
 

@@ -18,6 +18,7 @@ const FULL_SONG: Song = {
   muted: [second],
   beatsPerMinute: 125,
   genre: 'metal',
+  track: 'doom',
   band: 40,
   inTime: false,
   realTime: true,
@@ -43,6 +44,16 @@ describe('links', () => {
     const back = readSong(writeSong({ ...starterSong(), ring: { place, radius: 2 } }))!
     expect(back.ring.radius).toBe(2)
     expect(distanceKm(back.ring.place, place)).toBeLessThan(0.1)
+  })
+
+  test('a backing track that the genre does not have becomes its first one', () => {
+    const track = (rest: string) => readSong(`#play=listen&${rest}`)!.track
+    expect(track('genre=metal&track=doom')).toBe('doom')
+    expect(track('genre=metal&track=trap')).toBe('thrash')
+    expect(track('genre=metal&track=toString')).toBe('thrash')
+    expect(track('genre=metal')).toBe('thrash')
+    expect(track('mood=dark')).toBe('lights')
+    expect(writeSong(starterSong())).not.toContain('track=')
   })
 
   test('links stay short enough to send', () => {

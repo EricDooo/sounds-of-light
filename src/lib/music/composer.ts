@@ -1,7 +1,7 @@
 import type { Light } from '../lights/light.ts'
 import { flashesBetween, type Timing } from '../lights/pattern.ts'
 import type { Drum } from './drums.ts'
-import type { Genre } from './genres.ts'
+import type { Arrangement } from './genres.ts'
 import { BEAT, bassNote, chordAt, nearestInChord, padNote, within, type Chord } from './harmony.ts'
 import { drumOf, isTune, type Instrument } from './instruments.ts'
 import type { Sound } from './sounds.ts'
@@ -38,25 +38,25 @@ const QUICK_LOUDNESS = 0.55
 const OFFBEAT_LOUDNESS = 0.8
 const DOT_LOUDNESS = 0.6
 
-export const timingOf = (genre: Genre, inTime: boolean): Timing => ({ ...genre.timing, inTime })
+export const timingOf = (band: Arrangement, inTime: boolean): Timing => ({ ...band.timing, inTime })
 
 /** Every note that starts after `from`, up to and including `to`. The same song always gives the same notes. */
 export function lightNotes(
   voices: Voice[],
-  genre: Genre,
+  band: Arrangement,
   inTime: boolean,
   from: number,
   to: number,
 ): Note[] {
-  const timing = timingOf(genre, inTime)
+  const timing = timingOf(band, inTime)
   return voices.flatMap(({ light, instrument, loudness, pan, entrance }) =>
     flashesBetween(light, timing, Math.max(from, entrance - 1e-6), to).map((flash) => {
       const isStrong = flash.isDash ?? isOnBeat(flash.time)
       return {
         track: light.name,
         light,
-        ...soundOf(genre, instrument, isStrong),
-        pitch: pitchFor(genre, instrument, light, flash.index, chordAt(genre, flash.time)),
+        ...soundOf(band, instrument, isStrong),
+        pitch: pitchFor(band, instrument, light, flash.index, chordAt(band, flash.time)),
         time: flash.time,
         length: flash.duration,
         loudness: loudness * accent(light, isStrong),
@@ -66,12 +66,12 @@ export function lightNotes(
   )
 }
 
-const soundOf = (genre: Genre, instrument: Instrument, isStrong: boolean) => ({
-  sound: isTune(instrument) ? genre.lights[instrument].sound : drumOf(instrument, isStrong),
+const soundOf = (band: Arrangement, instrument: Instrument, isStrong: boolean) => ({
+  sound: isTune(instrument) ? band.lights[instrument].sound : drumOf(instrument, isStrong),
 })
 
 function pitchFor(
-  genre: Genre,
+  band: Arrangement,
   instrument: Instrument,
   light: Light,
   flash: number,
@@ -80,7 +80,7 @@ function pitchFor(
   if (!isTune(instrument)) return light.pitch
   if (instrument === 'bass') return bassNote(chord, flash)
   if (instrument === 'pad') return padNote(light.pitch, chord)
-  const { range } = genre.lights[instrument]
+  const { range } = band.lights[instrument]
   return nearestInChord(range ? within(light.pitch, range) : light.pitch, chord)
 }
 

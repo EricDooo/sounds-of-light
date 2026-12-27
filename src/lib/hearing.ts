@@ -4,7 +4,7 @@ import { sunsetAt } from './lights/sunset.ts'
 import { lightById, lightsAround } from './lights/world.ts'
 import { bandNotes } from './music/band.ts'
 import { lightNotes, type Note, type Voice } from './music/composer.ts'
-import { genreOf } from './music/genres.ts'
+import { arrangementOf } from './music/genres.ts'
 import { BAR } from './music/harmony.ts'
 import { asPlayed, instrumentOf, LIGHTS, picksOf, volumeOf, type Song } from './song.ts'
 
@@ -35,11 +35,11 @@ export function voicesAt(song: Song, time: number, entrances: Entrances): Voice[
 
 export function notesBetween(song: Song, entrances: Entrances, from: number, to: number): Note[] {
   const heard = voicesAt(song, Math.max(0, from), entrances).filter((voice) => voice.loudness > 0)
-  const genre = genreOf(song.genre)
+  const arrangement = arrangementOf(song)
   const { band, inTime } = asPlayed(song)
   return [
-    ...lightNotes(heard, genre, inTime, from, to),
-    ...(band ? bandNotes(genre, band / 100, from, to) : []),
+    ...lightNotes(heard, arrangement, inTime, from, to),
+    ...(band ? bandNotes(arrangement, band / 100, from, to) : []),
   ]
 }
 

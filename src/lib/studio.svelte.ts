@@ -10,7 +10,7 @@ import {
 import type { Light } from './lights/light.ts'
 import { allLights, lightsIn, placeOf } from './lights/world.ts'
 import { timingOf, type Voice } from './music/composer.ts'
-import { genreOf, hasBand, type GenreId } from './music/genres.ts'
+import { arrangementOf, firstTrack, hasBand, type GenreId } from './music/genres.ts'
 import { BEAT } from './music/harmony.ts'
 import type { Instrument } from './music/instruments.ts'
 import { midiFile } from './music/midi.ts'
@@ -24,6 +24,7 @@ import {
   picksOf,
   ROUTE_POINTS,
   starterSong,
+  USUAL_BAND,
   whereIs,
   type Mode,
   type Song,
@@ -48,7 +49,7 @@ export class Studio {
   readonly isFull = $derived(this.song.picked.length >= this.song.most)
   readonly canUndo = $derived(this.before !== null)
   /** How flashes are moved onto the beat, for the map and the list to flash when the notes play. */
-  readonly timing = $derived(timingOf(genreOf(this.song.genre), asPlayed(this.song).inTime))
+  readonly timing = $derived(timingOf(arrangementOf(this.song), asPlayed(this.song).inTime))
   readonly entrances = $derived(
     this.song.atSunset && this.song.mode === 'choose'
       ? sunsetEntrances(picksOf(this.song), new Date())
@@ -57,7 +58,7 @@ export class Studio {
 
   private player = new Player(
     (from, to) => notesBetween(this.song, this.entrances, from, to),
-    this.song.genre,
+    arrangementOf(this.song),
     this.song.beatsPerMinute,
   )
 
@@ -78,7 +79,7 @@ export class Studio {
 
   /** How far the band is into its beat, from 0 to 1. Null if it isn't playing. */
   get beat(): number | null {
-    const isHeard = asPlayed(this.song).band > 0 && hasBand(genreOf(this.song.genre))
+    const isHeard = asPlayed(this.song).band > 0 && hasBand(arrangementOf(this.song))
     return this.isPlaying && isHeard ? (Math.max(0, this.time) / BEAT) % 1 : null
   }
 
@@ -124,14 +125,28 @@ export class Studio {
   }
 
   private setStyle() {
-    this.player.setStyle(this.song.genre, asPlayed(this.song).beatsPerMinute)
+    this.player.setStyle(arrangementOf(this.song), asPlayed(this.song).beatsPerMinute)
   }
 
-  /** Every genre starts at the tempo it usually has, with its band. */
+  /** Every genre starts with its first backing track. */
   setGenre(genre: GenreId) {
+    if (genre === this.song.genre) return this.setRealTime(false)
     this.song.genre = genre
+    this.startTrack(firstTrack(genre))
+  }
+
+  /** Whoever chooses a backing track wants to hear it, so this also brings back a band that was off. */
+  setTrack(track: string) {
+    this.song.band ||= USUAL_BAND
+    if (track === this.song.track) this.setRealTime(false)
+    else this.startTrack(track)
+  }
+
+  /** Every track starts at the tempo it was made for. */
+  private startTrack(track: string) {
+    this.song.track = track
     this.song.realTime = false
-    this.setTempo(genreOf(genre).beatsPerMinute)
+    this.setTempo(arrangementOf(this.song).beatsPerMinute)
   }
 
   setFog(fog: number) {

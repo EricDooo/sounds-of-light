@@ -5,7 +5,7 @@
   import { sunsetAt } from '../lights/sunset.ts'
   import { LOOKS } from '../looks.ts'
   import { colourOf } from '../map/colours.ts'
-  import { genreOf } from '../music/genres.ts'
+  import { arrangementOf } from '../music/genres.ts'
   import { instrumentsIn, type Instrument } from '../music/instruments.ts'
   import { instrumentOf, volumeOf } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
@@ -16,7 +16,7 @@
 
   const song = $derived(studio.song)
   const look = $derived(LOOKS[song.genre])
-  const instruments = $derived(instrumentsIn(genreOf(song.genre)))
+  const instruments = $derived(instrumentsIn(arrangementOf(song)))
   const instrument = $derived(instrumentOf(song, light))
   const isMuted = $derived(song.muted.includes(light.id))
   const isChosen = $derived(song.mode === 'choose')

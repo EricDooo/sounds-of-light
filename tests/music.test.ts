@@ -9,8 +9,16 @@ import {
 import { allLights, lightById, placeOf } from '../src/lib/lights/world.ts'
 import { flashesBetween, isLitAt } from '../src/lib/lights/pattern.ts'
 import { timingOf, type Note } from '../src/lib/music/composer.ts'
-import { GENRE_IDS, genreOf, GENRES, type GenreId } from '../src/lib/music/genres.ts'
-import { chordAt, nearestInChord } from '../src/lib/music/harmony.ts'
+import {
+  arrangementOf,
+  firstTrack,
+  GENRE_IDS,
+  genreOf,
+  GENRES,
+  hasBand,
+  type GenreId,
+} from '../src/lib/music/genres.ts'
+import { chordAt, chordsNamed, nearestInChord } from '../src/lib/music/harmony.ts'
 import { LightClock, speedOf } from '../src/lib/music/light-clock.ts'
 import { midiFile } from '../src/lib/music/midi.ts'
 import { isDrum } from '../src/lib/music/strike.ts'
@@ -20,34 +28,50 @@ import './open-world.ts'
 
 const ALWAYS_ON = new Map<string, number>()
 const EVERY_GENRE = Object.keys(GENRES) as GenreId[]
-const song = (changes: Partial<Song> = {}): Song => ({ ...starterSong(), ...changes })
+const EVERY_TRACK = EVERY_GENRE.flatMap((genre) =>
+  Object.keys(genreOf(genre).tracks).map((track) => ({ genre, track })),
+)
+const song = (changes: Partial<Song> = {}): Song => ({
+  ...starterSong(),
+  ...(changes.genre && { track: firstTrack(changes.genre) }),
+  ...changes,
+})
 
 describe('songs', () => {
-  test.each(EVERY_GENRE)('%s: small pieces give the same notes as all at once', (genre) => {
-    const choose = song({ mode: 'choose', genre })
-    const pieces = []
-    for (let time = 0; time < 60; time += 0.25)
-      pieces.push(...notesBetween(choose, ALWAYS_ON, time, time + 0.25))
-    const key = (note: Note) => `${note.time} ${note.track} ${note.sound} ${note.pitch}`
-    const whole = notesBetween(choose, ALWAYS_ON, 0, 60)
-    expect(whole.length).toBeGreaterThan(20)
-    expect(pieces.map(key).sort()).toEqual(whole.map(key).sort())
-  })
+  test.each(EVERY_TRACK)(
+    '$genre, $track: small pieces give the same notes as all at once',
+    (style) => {
+      const choose = song({ mode: 'choose', ...style })
+      const pieces = []
+      for (let time = 0; time < 60; time += 0.25)
+        pieces.push(...notesBetween(choose, ALWAYS_ON, time, time + 0.25))
+      const key = (note: Note) => `${note.time} ${note.track} ${note.sound} ${note.pitch}`
+      const whole = notesBetween(choose, ALWAYS_ON, 0, 60)
+      expect(whole.length).toBeGreaterThan(20)
+      expect(pieces.map(key).sort()).toEqual(whole.map(key).sort())
+    },
+  )
 
-  test.each(EVERY_GENRE)('%s: every note belongs to the chord of the moment', (genre) => {
-    for (const { pitch, sound, time } of notesBetween(song({ genre }), ALWAYS_ON, 0, 128)) {
-      if (!isDrum(sound)) expect(chordAt(genreOf(genre), time)).toContain(pitch % 12)
-    }
-  })
+  test.each(EVERY_TRACK)(
+    '$genre, $track: every note belongs to the chord of the moment',
+    (style) => {
+      for (const { pitch, sound, time } of notesBetween(song(style), ALWAYS_ON, 0, 128)) {
+        if (!isDrum(sound)) expect(chordAt(arrangementOf(style), time)).toContain(pitch % 12)
+      }
+    },
+  )
 
-  test.each(EVERY_GENRE)('%s: in time, every note sits on a sixteenth, straight or late', (id) => {
-    const late = genreOf(id).timing.swing
-    for (const { time } of notesBetween(song({ genre: id }), ALWAYS_ON, 0, 128)) {
-      const step = Math.round(time * 2 - late / 2)
-      const expected = step % 2 ? step + late : step
-      expect(time * 2).toBeCloseTo(expected, 6)
-    }
-  })
+  test.each(EVERY_TRACK)(
+    '$genre, $track: in time, notes sit on a sixteenth, straight or late',
+    (style) => {
+      const late = arrangementOf(style).timing.swing
+      for (const { time } of notesBetween(song(style), ALWAYS_ON, 0, 128)) {
+        const step = Math.round(time * 2 - late / 2)
+        const expected = step % 2 ? step + late : step
+        expect(time * 2).toBeCloseTo(expected, 6)
+      }
+    },
+  )
 
   test('out of time, the lights keep their own rhythm', () => {
     const loose = notesBetween(song({ mode: 'choose', inTime: false }), ALWAYS_ON, 0, 64)
@@ -82,25 +106,59 @@ describe('songs', () => {
 })
 
 describe('genres', () => {
-  const linesOf = (id: GenreId) => {
-    const { drums, fill, parts } = genreOf(id)
-    return [
-      ...Object.values(drums),
-      ...Object.values(fill ?? {}),
-      ...parts.map((part) => part.line),
-    ]
-  }
-
   test('there are ten to choose from, and the old moods are not among them', () => {
     expect(GENRE_IDS).toHaveLength(10)
     expect(GENRE_IDS).not.toContain('dark')
   })
 
-  test('every line of the band is one or two bars long and uses only signs that mean something', () => {
-    for (const line of EVERY_GENRE.flatMap(linesOf)) {
-      expect([16, 32]).toContain(line.replaceAll(' ', '').length)
-      expect(line).toMatch(/^[XxorR57. -]+$/)
-    }
+  test('each has six backing tracks with names of their own, that all sound different', () => {
+    const songs = GENRE_IDS.flatMap((genre) => {
+      const tracks = Object.entries(genreOf(genre).tracks)
+      expect(tracks).toHaveLength(6)
+      expect(new Set(tracks.map(([, { name }]) => name)).size).toBe(6)
+      return tracks.map(([track]) =>
+        JSON.stringify(notesBetween(song({ genre, track }), ALWAYS_ON, 0, 64)),
+      )
+    })
+    expect(new Set(songs).size).toBe(songs.length)
+  })
+
+  test.each(EVERY_TRACK)(
+    '$genre, $track: every line is a bar or two of signs that mean something',
+    (style) => {
+      const { drums, fill, parts } = arrangementOf(style)
+      for (const line of Object.values({ ...drums, ...fill })) expect(line).toMatch(/^[Xxo. ]+$/)
+      for (const { plays, line } of parts) {
+        expect(line).toMatch(
+          plays === 'chords' || plays === 'arpeggio' ? /^[x. -]+$/ : /^[rR357. -]+$/,
+        )
+      }
+      const lines = [drums, fill ?? {}, parts.map((part) => part.line)].flatMap((all) =>
+        Object.values(all),
+      )
+      for (const line of lines) expect([16, 32]).toContain(line.replaceAll(' ', '').length)
+      // A MIDI file has a track for each name.
+      expect(new Set(parts.map((part) => part.name)).size).toBe(parts.length)
+    },
+  )
+
+  test('only the first track of ambient has no band', () => {
+    const silent = EVERY_TRACK.filter((style) => !hasBand(arrangementOf(style)))
+    expect(silent.map(({ genre, track }) => `${genre} ${track}`)).toEqual([
+      'ambient lights',
+      'dark lights',
+      'dreamy lights',
+    ])
+  })
+
+  test('chords are read from their names', () => {
+    expect(chordsNamed('Bbmaj7 F#m Cb')).toEqual([
+      [10, 2, 5, 9],
+      [6, 9, 1],
+      [11, 3, 6],
+    ])
+    expect(() => chordsNamed('Cwrong')).toThrow('Cwrong')
+    expect(() => chordsNamed('H')).toThrow('H')
   })
 
   test('the band can be turned down and off, and ambient has none', () => {
@@ -124,7 +182,7 @@ describe('genres', () => {
 
   test('a light flashes at the moment its note plays, in every genre', () => {
     for (const id of EVERY_GENRE) {
-      const timing = timingOf(genreOf(id), true)
+      const timing = timingOf(arrangementOf({ genre: id, track: firstTrack(id) }), true)
       for (const light of allLights().slice(0, 400)) {
         for (const { time } of flashesBetween(light, timing, 20, 60)) {
           expect(isLitAt(light, timing, time + 0.01)).toBe(true)
@@ -290,7 +348,7 @@ function readMidi(bytes: Uint8Array) {
 
 test('the nearest note of a chord is never more than half an octave away', () => {
   for (let pitch = 40; pitch < 90; pitch++)
-    for (const { chords } of Object.values(GENRES))
-      for (const chord of chords)
+    for (const style of EVERY_TRACK)
+      for (const chord of arrangementOf(style).chords)
         expect(Math.abs(nearestInChord(pitch, chord) - pitch)).toBeLessThan(4)
 })

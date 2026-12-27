@@ -1,6 +1,6 @@
 <script lang="ts">
   import { explain } from '../explaining.svelte.ts'
-  import { genreOf, hasBand } from '../music/genres.ts'
+  import { arrangementOf, hasBand } from '../music/genres.ts'
   import { TEMPO } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
   import Slider from './Slider.svelte'
@@ -19,7 +19,7 @@
     aria-pressed={song.realTime}
     onclick={() => studio.setRealTime(!song.realTime)}
     {@attach explain(
-      'Plays every light at its true speed, just as it flashes at sea. The band is silent and nothing is moved onto the beat.',
+      'Plays every light at its true speed, just as it flashes at sea. The backing track stops and nothing is moved onto the beat.',
     )}
   >
     Real time
@@ -35,12 +35,10 @@
     onchange={(tempo) => studio.setTempo(tempo)}
   />
 
-  {#if hasBand(genreOf(song.genre))}
+  {#if hasBand(arrangementOf(song))}
     <Slider
       name="Band"
-      explanation={unlessReal(
-        'How loud the drums, bass and chords behind the lights are. At 0 you hear only the lights.',
-      )}
+      explanation={unlessReal('How loud the backing track is. At 0 you hear only the lights.')}
       disabled={song.realTime}
       min={0}
       max={100}

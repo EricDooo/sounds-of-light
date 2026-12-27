@@ -26,7 +26,7 @@
         name="genre"
         value={id}
         checked={chosen === id}
-        onchange={() => studio.setGenre(id)}
+        onclick={() => studio.setGenre(id)}
       />
       <span>{genreOf(id).name}</span>
     </label>

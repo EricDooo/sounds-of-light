@@ -1,6 +1,6 @@
 import type { Place } from './geography.ts'
 import { lightById, placeOf } from './lights/world.ts'
-import { isGenre, type GenreId } from './music/genres.ts'
+import { firstTrack, isGenre, isTrack, type GenreId } from './music/genres.ts'
 import { isInstrument, type Instrument } from './music/instruments.ts'
 import {
   LIGHTS,
@@ -33,6 +33,7 @@ export function writeSong(song: Song): string {
   write('muted', song.muted.join('.'))
   write('tempo', String(song.beatsPerMinute))
   write('genre', song.genre)
+  if (song.track !== firstTrack(song.genre)) write('track', song.track)
   if (song.band !== USUAL_BAND) write('band', String(song.band))
   if (!song.inTime) write('loose', '1')
   if (song.realTime) write('real', '1')
@@ -50,6 +51,7 @@ export function readSong(hash: string): Song | null {
   if (!isMode(mode)) return null
 
   const usual = starterSong()
+  const genre = readGenre(read('genre'), read('mood')) ?? usual.genre
   const route = read('route')
     .split('.')
     .map(readPlace)
@@ -69,7 +71,8 @@ export function readSong(hash: string): Song | null {
     instruments: readInstruments(read('sounds')),
     volumes: readVolumes(read('volumes')),
     muted: knownLights(read('muted')),
-    genre: readGenre(read('genre'), read('mood')) ?? usual.genre,
+    genre,
+    track: isTrack(genre, read('track')) ? read('track') : firstTrack(genre),
     band: readNumber(read('band'), 0, 100) ?? USUAL_BAND,
     beatsPerMinute: readNumber(read('tempo'), TEMPO.slowest, TEMPO.fastest) ?? usual.beatsPerMinute,
     inTime: !read('loose'),
