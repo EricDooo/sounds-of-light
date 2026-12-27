@@ -15,6 +15,7 @@ Lives at https://ericdoo.com/soundsoflight/. Made with SvelteKit and TypeScript.
 - **The map:** drag with the right or middle mouse button to move it, in every mode. A right click on a light, on the map or in the list, shows its name, pattern, colour, reach and instrument
 - **Go to:** twelve coasts with a boat trip ready to play, or the whole world
 - **Start at sunset:** the chosen lights come on one by one, in the order it gets dark there tonight
+- **The list:** every light that can be heard, with a button to mute it. A click on its name opens its instrument and volume
 - **Max lights:** how many can play at once, from 1 to 100. Usually it is 12
 - **Airports:** airport beacons send their name in Morse code, which plays as drums. **Max airports** sets how many join in, from 1 to 20
 - **Tempo, backing track and fog** change the whole song. Every slider also takes a typed number, and resting the mouse on a setting explains it

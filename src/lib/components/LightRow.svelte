@@ -53,6 +53,21 @@
     <b>{light.name}</b>
     <small>{isMuted ? 'Muted' : nameOf(instrument, arrangementOf(song))}</small>
   </button>
+  <button
+    class="mute"
+    aria-label="Mute {light.name}"
+    aria-pressed={isMuted}
+    onclick={() => studio.toggleMute(light)}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path class="speaker" d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" />
+      <path
+        d={isMuted
+          ? 'M16 9.5l5 5M21 9.5l-5 5'
+          : 'M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11'}
+      />
+    </svg>
+  </button>
 
   {#if isOpen}
     <div class="details" transition:slide={{ duration: 120 }}>
@@ -75,9 +90,6 @@
           {/each}
         </optgroup>
       </select>
-      <button aria-pressed={isMuted} onclick={() => studio.toggleMute(light)}>
-        {isMuted ? 'Unmute' : 'Mute'}
-      </button>
       {#if isChosen}
         <button aria-label="Take {light.name} out" onclick={() => studio.pick(light.id)}>
           Remove
@@ -100,6 +112,11 @@
 </li>
 
 <style>
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 46px;
+  }
+
   .lane {
     position: relative;
     display: flex;
@@ -107,7 +124,7 @@
     align-items: flex-start;
     width: 100%;
     height: 46px;
-    padding: 4px 18px 0;
+    padding: 4px 6px 0 18px;
     background: transparent;
     border-radius: 0;
     text-align: left;
@@ -149,12 +166,43 @@
     font-size: 15px;
   }
 
+  .mute {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--soft);
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .mute:hover {
+    color: var(--ink);
+  }
+
+  .muted .mute {
+    color: var(--accent);
+  }
+
+  svg {
+    width: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .speaker {
+    fill: currentColor;
+    stroke-linejoin: round;
+  }
+
   .muted b {
     color: var(--soft);
   }
 
   .details {
     display: flex;
+    grid-column: 1 / -1;
     flex-wrap: wrap;
     gap: 6px;
     align-items: center;
