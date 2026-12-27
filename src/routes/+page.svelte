@@ -1,15 +1,19 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import { onMount } from 'svelte'
+  import GenreCrate from '#lib/components/GenreCrate.svelte'
   import LightList from '#lib/components/LightList.svelte'
-  import PlayBar from '#lib/components/PlayBar.svelte'
+  import Mix from '#lib/components/Mix.svelte'
+  import ModeTabs from '#lib/components/ModeTabs.svelte'
+  import PlayButton from '#lib/components/PlayButton.svelte'
   import SeaMap from '#lib/components/SeaMap.svelte'
   import SongShelf from '#lib/components/SongShelf.svelte'
   import { downloadWorld, WORLD_FILES } from '#lib/lights/download.ts'
+  import { LOOKS, styleOf } from '#lib/looks.ts'
   import { DESTINATIONS, isDestination, WHOLE_WORLD } from '#lib/places.ts'
   import { latestSong, rememberLatest } from '#lib/saved-songs.ts'
   import { readSong, writeSong } from '#lib/sharing.ts'
-  import { MOST_LIGHTS, starterSong } from '#lib/song.ts'
+  import { LIGHTS, starterSong } from '#lib/song.ts'
   import { Studio } from '#lib/studio.svelte.ts'
 
   const HINTS = {
@@ -17,18 +21,22 @@
     choose: 'Tap lighthouses to add them to your song.',
     sail: 'Draw a route on the sea. The boat hears each light as it passes.',
   }
-  const FULL = `Your song is full at ${MOST_LIGHTS} lights. Tap one to take it out.`
+  const REAL_TIME = 'Real time: every light plays just as it flashes at sea.'
   const FAILED = "The lights didn't arrive. Reload the page to try again."
   const REMEMBER_AFTER = 400 // milliseconds
 
   const studio = new Studio()
+  const look = $derived(LOOKS[studio.song.genre])
   let map: SeaMap
   let hasFailed = $state(false)
   let triedToOverfill = $state(false)
   const hint = $derived.by(() => {
     if (hasFailed) return FAILED
-    const { mode } = studio.song
-    return triedToOverfill && studio.isFull && mode === 'choose' ? FULL : HINTS[mode]
+    const { mode, most, realTime } = studio.song
+    if (!triedToOverfill || !studio.isFull || mode !== 'choose')
+      return realTime && studio.isPlaying ? REAL_TIME : HINTS[mode]
+    const wayOut = most < LIGHTS.most ? 'Allow more under "Max lights", or tap' : 'Tap'
+    return `Your song is full at ${most}. ${wayOut} one to take it out.`
   })
 
   onMount(() => {
@@ -50,6 +58,11 @@
       }
     }, REMEMBER_AFTER)
     return () => clearTimeout(timer)
+  })
+
+  // What shows when a phone scrolls past the end of the page
+  $effect(() => {
+    document.body.style.background = look.panel
   })
 
   /** Someone pasted another link into the address bar. */
@@ -79,17 +92,18 @@
   <title>Sounds of Light: make music from real lighthouses</title>
   <meta
     name="description"
-    content="Every lighthouse flashes in its own pattern. Choose from thousands around the world, listen in to a stretch of coast, or sail past them, and hear the patterns become music."
+    content="Every lighthouse flashes in its own pattern. Pick a genre, from hip hop to metal, and thousands of real lights around the world play along."
   />
   {#each WORLD_FILES as file (file)}
     <link rel="preload" href={file} as="fetch" crossorigin="anonymous" />
   {/each}
+  <meta name="theme-color" content={look.panel} />
   <link rel="canonical" href="https://ericdoo.com/soundsoflight/" />
 </svelte:head>
 
 <svelte:window onhashchange={openLink} onkeydown={pressKey} />
 
-<main>
+<main style={styleOf(look)}>
   <section class="map" aria-label="Map">
     <SeaMap bind:this={map} {studio} onfull={() => (triedToOverfill = true)} />
     <header>
@@ -107,41 +121,57 @@
       <button aria-label="Zoom in" onclick={() => map.zoom(1.5)}>+</button>
       <button aria-label="Zoom out" onclick={() => map.zoom(1 / 1.5)}>−</button>
     </div>
+    <details>
+      <summary>
+        Lights © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,
+        more
+      </summary>
+      <p>
+        The flash patterns are real. Airport beacons are from OurAirports and coastlines from
+        Natural Earth. Charts don't record when a light starts its cycle, so the starting points are
+        made up.
+      </p>
+    </details>
   </section>
 
   <aside>
+    <ModeTabs {studio} />
     <div class="scroller"><LightList {studio} onfull={() => (triedToOverfill = true)} /></div>
     <SongShelf {studio} />
   </aside>
 
+  <div class="mix"><Mix {studio} /></div>
+
   <footer>
-    <PlayBar {studio} />
-    <p>
-      Flash patterns © <a href="https://www.openstreetmap.org/copyright">
-        OpenStreetMap contributors
-      </a>, airport beacons from OurAirports, coastlines from Natural Earth. Charts don't record
-      when each light starts its cycle, so the starting points are made up.
-    </p>
+    <PlayButton {studio} />
+    <GenreCrate {studio} />
   </footer>
 </main>
 
 <style>
   main {
     display: grid;
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 370px;
+    grid-template:
+      'map aside' minmax(0, 1fr)
+      'mix aside' auto
+      'foot foot' auto / minmax(0, 1fr) 390px;
     height: 100%;
+    color: var(--ink);
+    background: var(--panel);
   }
 
   .map {
     position: relative;
     overflow: hidden;
+    grid-area: map;
+    background: var(--sea);
   }
 
   header {
     position: absolute;
     top: 16px;
-    left: 20px;
-    max-width: min(400px, calc(100% - 160px));
+    left: 22px;
+    max-width: min(440px, calc(100% - 150px));
     /* Keeps the words readable when a coast is behind them. */
     text-shadow:
       0 0 3px var(--sea),
@@ -152,24 +182,33 @@
 
   h1 {
     margin: 0;
-    font-size: 36px;
-    font-weight: 800;
-    line-height: 1.05;
+    font-family: var(--lettering);
+    font-size: var(--title-size);
+    font-weight: 400;
+    line-height: 1.1;
   }
 
   header p {
     margin: 6px 0 0;
-    color: var(--soft);
     font-size: 17px;
   }
 
   .corner {
     position: absolute;
     top: 16px;
-    right: 14px;
+    right: 16px;
     display: grid;
-    gap: 6px;
+    gap: 5px;
     justify-items: end;
+  }
+
+  .corner > * {
+    min-height: 44px;
+    background: var(--panel);
+  }
+
+  .corner > :hover {
+    background: var(--land);
   }
 
   .corner select {
@@ -179,38 +218,65 @@
   .corner button {
     width: 44px;
     padding: 0;
-    font-size: 22px;
+    font-size: 24px;
+  }
+
+  details {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    max-width: 330px;
+    padding: 2px 9px;
+    color: var(--soft);
+    background: var(--panel);
+    font-size: 13.5px;
+  }
+
+  summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  details p {
+    margin: 4px 0 8px;
+    color: var(--ink);
+    font-size: 15.5px;
+  }
+
+  .mix {
+    grid-area: mix;
+    padding: 4px 22px;
   }
 
   aside {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--deep);
+    grid-area: aside;
   }
 
   .scroller {
     overflow-y: auto;
     flex: 1;
-    padding: 14px 16px;
+    scrollbar-color: var(--land) transparent;
+    scrollbar-width: thin;
   }
 
   aside > :global(section) {
-    padding: 12px 16px;
-    border-top: 1px solid var(--rule);
+    padding: 10px 18px 12px;
+    border-top: 1px solid var(--land);
   }
 
   footer {
-    grid-column: 1 / -1;
-    padding: 10px 20px 8px;
-    background: var(--deep);
-    border-top: 1px solid var(--rule);
-  }
-
-  footer p {
-    margin: 4px 0 0;
-    color: var(--soft);
-    font-size: 13.5px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    align-items: end;
+    grid-area: foot;
+    height: 92px;
+    padding: 0 22px;
+    background: var(--panel);
+    border-top: 1px solid var(--land);
   }
 
   @media (max-width: 860px) {
@@ -218,37 +284,47 @@
       display: flex;
       flex-direction: column;
       height: auto;
+      min-height: 100%;
+      padding-bottom: 92px; /* the play button and the genres stay at the bottom of the screen */
     }
 
     .map {
-      height: 46svh;
+      flex: none;
+      height: 50svh;
       min-height: 300px;
-    }
-
-    footer {
-      padding: 10px 16px 8px;
-    }
-
-    aside {
-      order: 3; /* after the play bar */
-      overflow: visible;
-    }
-
-    .scroller {
-      overflow: visible;
     }
 
     header {
       top: 12px;
       left: 16px;
+      max-width: calc(100% - 128px);
     }
 
     h1 {
-      font-size: 30px;
+      font-size: calc(var(--title-size) * 0.72);
     }
 
     header p {
       font-size: 16px;
+    }
+
+    .scroller,
+    aside {
+      overflow: visible;
+    }
+
+    .mix {
+      padding: 10px 18px;
+      border-top: 1px solid var(--land);
+    }
+
+    footer {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 2;
+      padding: 0 0 0 12px;
     }
   }
 </style>

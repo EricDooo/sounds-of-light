@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { routeLength, simplifyRoute, type Place } from '../src/lib/geography.ts'
+import { distanceKm, routeLength, simplifyRoute, type Place } from '../src/lib/geography.ts'
 import { allLights, lightById, placeOf } from '../src/lib/lights/world.ts'
 import { readSong, writeSong } from '../src/lib/sharing.ts'
-import { starterSong, type Song } from '../src/lib/song.ts'
+import { starterSong, USUAL_BAND, type Song } from '../src/lib/song.ts'
 import './open-world.ts'
 
 const [first, second] = starterSong().picked as [string, string]
@@ -12,12 +12,15 @@ const FULL_SONG: Song = {
   ring: { ...starterSong().ring, place: placeOf(lightById(first)!) },
   route: starterSong().route,
   picked: [first, allLights().find((light) => light.country === 'Japan')!.id],
+  most: 30,
   instruments: { [first]: 'kick' },
   volumes: { [first]: 40 },
   muted: [second],
   beatsPerMinute: 125,
-  mood: 'dark',
+  genre: 'metal',
+  band: 40,
   inTime: false,
+  realTime: true,
   fog: 35,
   airports: true,
   atSunset: true,
@@ -35,6 +38,13 @@ describe('links', () => {
     expect(Math.abs(routeLength(back.route) - routeLength(trip.route))).toBeLessThan(3)
   })
 
+  test('a small ring comes back on the same light', () => {
+    const place: Place = [-6.2262, 56.7271]
+    const back = readSong(writeSong({ ...starterSong(), ring: { place, radius: 2 } }))!
+    expect(back.ring.radius).toBe(2)
+    expect(distanceKm(back.ring.place, place)).toBeLessThan(0.1)
+  })
+
   test('links stay short enough to send', () => {
     const route: Place[] = Array.from({ length: 300 }, (_, i) => [
       -7 + i / 100,
@@ -48,14 +58,16 @@ describe('links', () => {
     expect(readSong('')).toBeNull()
     expect(readSong('#play=dance&coast=scotland')).toBeNull()
     const odd = readSong(
-      '#play=choose&lights=x.n1.__proto__&sounds=x_y&tempo=99999&fog=-3&ring=99999_9999_60&mood=toString',
+      '#play=choose&lights=x.n1.__proto__&sounds=x_y&tempo=99999&fog=-3&ring=99999_9999_60&mood=toString&genre=toString&band=x&most=0',
     )!
     expect(odd.picked).toEqual([])
     expect(odd.instruments).toEqual({})
     expect(odd.beatsPerMinute).toBe(90)
     expect(odd.fog).toBe(0)
     expect(odd.ring).toEqual(starterSong().ring)
-    expect(odd.mood).toBe('calm')
+    expect(odd.genre).toBe('hiphop')
+    expect(odd.band).toBe(USUAL_BAND)
+    expect(odd.most).toBe(1)
   })
 
   // Links that people already have must keep working. Never change these.
@@ -70,7 +82,9 @@ describe('links', () => {
     ],
   ])('a song with lights in %s from the first version still opens', (_, link) => {
     const song = readSong(link)!
+    expect(song.genre).toBe('ambient')
     expect(song.picked).toHaveLength(7)
+    expect(song.most).toBe(12)
     expect(song.picked.join('.')).toBe(new URLSearchParams(link.slice(1)).get('lights')!)
   })
 
@@ -81,6 +95,7 @@ describe('links', () => {
     expect(song.ring).toEqual({ place: [-6.05, 56.55], radius: 35 })
     expect(song.route).toHaveLength(3)
     expect(song.airports).toBe(true)
+    expect(song.genre).toBe('dark') // a mood in the first version, which only old songs have
   })
 
   test('the first song someone hears is still the same', () => {

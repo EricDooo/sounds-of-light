@@ -1,156 +1,170 @@
 <script lang="ts">
+  import { slide } from 'svelte/transition'
   import { everyFrame } from '../every-frame.ts'
   import type { Light } from '../lights/light.ts'
-  import { phaseAt } from '../lights/pattern.ts'
   import { sunsetAt } from '../lights/sunset.ts'
+  import { LOOKS } from '../looks.ts'
   import { colourOf } from '../map/colours.ts'
-  import { patternOf } from '../music/composer.ts'
-  import { INSTRUMENTS, type Instrument } from '../music/instruments.ts'
+  import { genreOf } from '../music/genres.ts'
+  import { instrumentsIn, type Instrument } from '../music/instruments.ts'
   import { instrumentOf, volumeOf } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
+  import { drawLane } from './lane.ts'
 
   let { light, studio }: { light: Light; studio: Studio } = $props()
 
   const song = $derived(studio.song)
-  const pattern = $derived(patternOf(light, song.inTime))
+  const look = $derived(LOOKS[song.genre])
+  const instruments = $derived(instrumentsIn(genreOf(song.genre)))
+  const instrument = $derived(instrumentOf(song, light))
   const isMuted = $derived(song.muted.includes(light.id))
   const isChosen = $derived(song.mode === 'choose')
   const sunset = $derived(isChosen && song.atSunset ? sunsetTime(light) : '')
+  let isOpen = $state(false)
 
-  let playhead: HTMLElement
-  $effect(() =>
-    everyFrame(() => {
-      const phase = phaseAt(pattern, light.offset, studio.time)
-      playhead.style.transform = `translateX(${(phase / pattern.length) * 100}%)`
-    }),
-  )
+  let canvas: HTMLCanvasElement
+  let width = $state(0)
+  let height = $state(0)
+  $effect(() => {
+    const sharpness = Math.min(2, devicePixelRatio || 1)
+    canvas.width = width * sharpness
+    canvas.height = height * sharpness
+    const context = canvas.getContext('2d')!
+    context.scale(sharpness, sharpness)
+    const colours = { light: colourOf(light), line: look.land, now: look.accent }
+    return everyFrame(() =>
+      drawLane(context, { width, height }, light, studio.timing, studio.time, colours),
+    )
+  })
 
   function sunsetTime(light: Light): string {
     const sunset = sunsetAt(light.longitude, light.latitude, new Date())
     if (!sunset) return ''
     const time = sunset.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    return `${time} your time`
+    return `Sunset at ${time} your time.`
   }
-
-  const percent = (seconds: number) => `${(seconds / pattern.length) * 100}%`
 </script>
 
-<li class:muted={isMuted} style:--glow={colourOf(light)}>
-  <div class="name">
-    <b title="{light.name}, {light.country}">{light.name}</b>
-    <small title={light.isGuess ? 'The lengths of the flashes are a guess' : ''}>
-      {light.description}{sunset && `, sunset ${sunset}`}
-    </small>
-  </div>
-  <select
-    aria-label="Sound of {light.name}"
-    value={instrumentOf(song, light)}
-    onchange={(event) => studio.setInstrument(light, event.currentTarget.value as Instrument)}
-  >
-    {#each Object.entries(INSTRUMENTS) as [id, { name }] (id)}
-      <option value={id}>{name}</option>
-    {/each}
-  </select>
+<li class:muted={isMuted}>
+  <button class="lane" aria-expanded={isOpen} onclick={() => (isOpen = !isOpen)}>
+    <canvas bind:this={canvas} bind:clientWidth={width} bind:clientHeight={height}></canvas>
+    <b>{light.name}</b>
+    <small>{isMuted ? 'Muted' : instruments.find(([id]) => id === instrument)![1]}</small>
+  </button>
 
-  <div class="strip">
-    {#each pattern.flashes as { start, duration } (start)}
-      <i style:left={percent(start)} style:width={percent(duration)}></i>
-    {/each}
-    <span bind:this={playhead}></span>
-  </div>
-
-  <div class="mixer">
-    <input
-      type="range"
-      min="0"
-      max="100"
-      step="5"
-      aria-label="Volume of {light.name}"
-      value={volumeOf(song, light)}
-      oninput={(event) => studio.setVolume(light, event.currentTarget.valueAsNumber)}
-    />
-    <button aria-pressed={isMuted} onclick={() => studio.toggleMute(light)}>
-      {isMuted ? 'Unmute' : 'Mute'}
-    </button>
-    {#if isChosen}
-      <button aria-label="Take {light.name} out" onclick={() => studio.pick(light.id)}>
-        Remove
+  {#if isOpen}
+    <div class="details" transition:slide={{ duration: 120 }}>
+      <p>
+        {light.country}, {light.description}{light.isGuess ? ' (lengths are a guess)' : ''}. {sunset}
+      </p>
+      <select
+        aria-label="Sound of {light.name}"
+        value={instrument}
+        onchange={(event) => studio.setInstrument(light, event.currentTarget.value as Instrument)}
+      >
+        {#each instruments as [id, name] (id)}
+          <option value={id}>{name}</option>
+        {/each}
+      </select>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+        aria-label="Volume of {light.name}"
+        value={volumeOf(song, light)}
+        oninput={(event) => studio.setVolume(light, event.currentTarget.valueAsNumber)}
+      />
+      <button aria-pressed={isMuted} onclick={() => studio.toggleMute(light)}>
+        {isMuted ? 'Unmute' : 'Mute'}
       </button>
-    {/if}
-  </div>
+      {#if isChosen}
+        <button aria-label="Take {light.name} out" onclick={() => studio.pick(light.id)}>
+          Remove
+        </button>
+      {/if}
+    </div>
+  {/if}
 </li>
 
 <style>
-  li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 7px 10px;
-    align-items: center;
-    padding: 11px 0 9px;
-    border-top: 1px solid var(--rule);
+  .lane {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    width: 100%;
+    height: 46px;
+    padding: 4px 18px 0;
+    background: transparent;
+    border-radius: 0;
+    text-align: left;
   }
 
-  .muted .name,
-  .muted .strip {
-    opacity: 0.4;
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
 
+  .muted canvas {
+    opacity: 0.3;
+  }
+
+  /* The names are in front of the line where the flashes are heard. */
   b,
   small {
-    display: block;
+    position: relative;
     overflow: hidden;
+    line-height: 1.3;
     text-overflow: ellipsis;
     white-space: nowrap;
+    text-shadow:
+      0 0 3px var(--panel),
+      0 0 3px var(--panel),
+      0 0 6px var(--panel);
+  }
+
+  b {
+    flex: 1;
+    font-weight: 600;
   }
 
   small {
+    flex: none;
     color: var(--soft);
-    font-size: 14px;
+    font-size: 15px;
   }
 
-  .strip {
-    position: relative;
-    overflow: hidden;
-    grid-column: 1 / -1;
-    height: 12px;
+  .muted b {
+    color: var(--soft);
+  }
+
+  .details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 18px 14px;
     background: var(--sea);
   }
 
-  i,
-  .strip span {
-    position: absolute;
-    top: 0;
-    bottom: 0;
+  p {
+    flex: 1 0 100%;
+    margin: 0;
+    color: var(--soft);
+    font-size: 15.5px;
   }
 
-  i {
-    min-width: 3px;
-    background: var(--glow);
-    box-shadow: inset 1px 0 var(--sea); /* keeps flashes that touch apart */
-  }
-
-  .strip span {
-    left: 0;
-    width: 100%;
-    border-left: 2px solid var(--accent);
-  }
-
-  .mixer {
-    display: flex;
-    grid-column: 1 / -1;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .mixer input {
-    flex: 1;
+  .details select {
+    flex: 1 1 120px;
     min-width: 0;
-    height: 36px;
   }
 
-  .mixer button {
-    min-height: 36px;
-    padding: 0 11px;
-    font-size: 15px;
+  .details input {
+    flex: 1 1 60px;
+    min-width: 0;
+    margin: 0 6px;
   }
 </style>

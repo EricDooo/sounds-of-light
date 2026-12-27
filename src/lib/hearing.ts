@@ -2,10 +2,12 @@ import { distanceKm, placeAlong, routeLength, type Place } from './geography.ts'
 import type { Light } from './lights/light.ts'
 import { sunsetAt } from './lights/sunset.ts'
 import { lightById, lightsAround } from './lights/world.ts'
-import { compose, type Note, type Voice } from './music/composer.ts'
-import { instrumentOf, MOST_LIGHTS, volumeOf, type Song } from './song.ts'
+import { bandNotes } from './music/band.ts'
+import { lightNotes, type Note, type Voice } from './music/composer.ts'
+import { genreOf } from './music/genres.ts'
+import { BAR } from './music/harmony.ts'
+import { asPlayed, instrumentOf, LIGHTS, picksOf, volumeOf, type Song } from './song.ts'
 
-const BAR = 8 // light seconds
 const SONG_LENGTH = 32 * BAR
 /** How long it takes until every light is on, when they come on at sunset. */
 const SUNSET_LENGTH = 12 * BAR
@@ -15,6 +17,8 @@ const WIDEST_PAN = 0.8
 const NARROWEST_SPREAD = 3
 /** Beacons play much more often than lights, so only the nearest ones join in. */
 const MOST_BEACONS = 2
+/** With more lights than this, each one gets softer, so that all of them together don't get louder. */
+const CROWD = LIGHTS.usual + MOST_BEACONS
 
 /** When each picked light comes on, in light seconds. Empty if they are on from the start. */
 export type Entrances = Map<string, number>
@@ -22,15 +26,21 @@ export type Entrances = Map<string, number>
 /** The lights that can be heard at a moment of the song, and how. */
 export function voicesAt(song: Song, time: number, entrances: Entrances): Voice[] {
   const voices = song.mode === 'choose' ? pickedVoices(song, entrances) : ringVoices(song, time)
+  const share = Math.min(1, (CROWD / voices.length) ** 0.7)
   return voices.map((voice) => {
     const volume = song.muted.includes(voice.light.id) ? 0 : volumeOf(song, voice.light) / 100
-    return { ...voice, loudness: voice.loudness * volume }
+    return { ...voice, loudness: voice.loudness * volume * share }
   })
 }
 
 export function notesBetween(song: Song, entrances: Entrances, from: number, to: number): Note[] {
   const heard = voicesAt(song, Math.max(0, from), entrances).filter((voice) => voice.loudness > 0)
-  return compose(heard, song, from, to)
+  const genre = genreOf(song.genre)
+  const { band, inTime } = asPlayed(song)
+  return [
+    ...lightNotes(heard, genre, inTime, from, to),
+    ...(band ? bandNotes(genre, band / 100, from, to) : []),
+  ]
 }
 
 /** The whole song, for a file: one trip of the boat, or 32 bars. */
@@ -80,7 +90,9 @@ export function sunsetEntrances(picked: string[], date: Date): Entrances {
 
 /** All equally loud. The one furthest west is heard on the left, and the one furthest east on the right. */
 function pickedVoices(song: Song, entrances: Entrances): Voice[] {
-  const lights = song.picked.map(lightById).filter((light) => light !== undefined)
+  const lights = picksOf(song)
+    .map(lightById)
+    .filter((light) => light !== undefined)
   const longitudes = lights.map((light) => light.longitude)
   const [west, east] = [Math.min(...longitudes), Math.max(...longitudes)]
   const middle = (west + east) / 2
@@ -99,9 +111,7 @@ function ringVoices(song: Song, time: number): Voice[] {
   const ear = listeningPlace(song, time)
   const { radius } = song.ring
   const inRing = lightsAround(ear, radius)
-  const lighthouses = inRing
-    .filter(({ light }) => light.kind === 'lighthouse')
-    .slice(0, MOST_LIGHTS)
+  const lighthouses = inRing.filter(({ light }) => light.kind === 'lighthouse').slice(0, song.most)
   const beacons = inRing.filter(({ light }) => light.kind === 'airport').slice(0, MOST_BEACONS)
   return [...lighthouses, ...(song.airports ? beacons : [])].map(({ light, distance }) => ({
     light,

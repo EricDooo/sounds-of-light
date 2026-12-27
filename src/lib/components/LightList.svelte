@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Light } from '../lights/light.ts'
+  import { LIGHTS, RING_SIZES } from '../song.ts'
   import { lightsNamed, type Studio } from '../studio.svelte.ts'
   import LightRow from './LightRow.svelte'
 
@@ -37,28 +38,51 @@
       Lights on their way
     {/if}
   </h2>
-  {#if !isChoosing}
-    <button onclick={() => studio.keepRing()} disabled={!lights.length}>Keep these</button>
-  {/if}
-</div>
-
-{#if isChoosing}
-  <div class="tools">
+  {#if isChoosing}
     <button onclick={() => studio.surprise()}>Surprise me</button>
     {#if studio.canUndo}
       <button onclick={() => studio.undo()}>Undo</button>
     {:else}
       <button onclick={() => studio.clear()} disabled={!lights.length}>Clear</button>
     {/if}
-    <label><input type="checkbox" bind:checked={studio.song.atSunset} />Start at sunset</label>
+  {/if}
+</div>
+
+<div class="sizes">
+  {#if !isChoosing}
+    <label>
+      Ring size
+      <input
+        type="range"
+        min="0"
+        max={RING_SIZES.length - 1}
+        value={RING_SIZES.findIndex((size) => size >= studio.song.ring.radius)}
+        aria-valuetext="{studio.song.ring.radius} km"
+        oninput={(event) =>
+          (studio.song.ring.radius = RING_SIZES[event.currentTarget.valueAsNumber]!)}
+      />
+      <output>{studio.song.ring.radius} km</output>
+    </label>
+  {/if}
+  <label title="How many lights can play at once">
+    Max lights
+    <input type="range" min={LIGHTS.fewest} max={LIGHTS.most} bind:value={studio.song.most} />
+    <output>{studio.song.most}</output>
+  </label>
+</div>
+
+{#if isChoosing}
+  <div class="search">
+    <input
+      type="search"
+      placeholder="Add a light by name"
+      aria-label="Add a light by name"
+      bind:value={wanted}
+    />
+    <label title="The lights come on one by one, in the order it gets dark there tonight">
+      <input type="checkbox" bind:checked={studio.song.atSunset} />Start at sunset
+    </label>
   </div>
-  <input
-    class="search"
-    type="search"
-    placeholder="Add a light by name"
-    aria-label="Add a light by name"
-    bind:value={wanted}
-  />
   {#if wanted.trim()}
     <ul class="found">
       {#each found as light (light.id)}
@@ -82,31 +106,60 @@
   {/each}
 </ul>
 
+{#if !isChoosing && lights.length}
+  <button class="keep" onclick={() => studio.keepRing()}>Keep these lights as a song</button>
+{/if}
+
 <style>
   .head,
-  .tools {
+  .search {
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
-    justify-content: space-between;
+    min-height: 52px;
+    padding: 0 18px;
   }
 
-  .tools {
-    justify-content: flex-start;
-    margin-top: 8px;
+  h2 {
+    flex: 1;
+    white-space: nowrap;
   }
 
-  .tools label {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    min-height: 44px;
+  .sizes {
+    padding: 0 18px 8px;
+  }
+
+  .sizes label {
+    display: grid;
+    grid-template-columns: 5em minmax(0, 1fr) 3.4em;
+    height: 34px;
+  }
+
+  .sizes input {
+    width: 100%;
+  }
+
+  output {
+    color: var(--soft);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
   }
 
   .search {
-    width: 100%;
-    margin-top: 8px;
+    gap: 14px;
+    padding-bottom: 8px;
+  }
+
+  .search [type='search'] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    white-space: nowrap;
   }
 
   ul {
@@ -115,15 +168,16 @@
     list-style: none;
   }
 
-  .lights {
-    margin-top: 10px;
+  .found {
+    padding: 0 18px 10px;
   }
 
   .found button {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     width: 100%;
-    margin-top: 4px;
+    margin-top: 3px;
     text-align: left;
   }
 
@@ -133,6 +187,14 @@
   }
 
   .empty {
-    padding: 10px 0;
+    padding: 6px 18px 16px;
+  }
+
+  .found .empty {
+    padding-inline: 0;
+  }
+
+  .keep {
+    margin: 10px 18px 16px;
   }
 </style>

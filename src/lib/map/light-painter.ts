@@ -1,9 +1,9 @@
 import type { Place } from '../geography.ts'
 import type { Light } from '../lights/light.ts'
-import { isLit, phaseAt } from '../lights/pattern.ts'
-import { patternOf } from '../music/composer.ts'
+import { isLit, isLitAt, phaseAt, type Timing } from '../lights/pattern.ts'
 import { hasOwnName } from '../song.ts'
-import { ACCENT, colourOf, GLOW, INK } from './colours.ts'
+import type { Look } from '../looks.ts'
+import { colourOf, GLOW, LABELS } from './colours.ts'
 import type { View } from './view.ts'
 
 /** Everything that is on the map at one moment, apart from the ground. */
@@ -15,7 +15,7 @@ export interface Scene {
   waiting: Set<string>
   /** Light seconds since the song started. */
   time: number
-  inTime: boolean
+  timing: Timing
   /** From 0 to 1. */
   fog: number
   ring: { place: Place; radius: number } | null
@@ -23,6 +23,9 @@ export interface Scene {
   boat: Place | null
   /** The light under the mouse. */
   pointedAt: Light | null
+  look: Look
+  /** How far the music is into its beat, from 0 to 1. Null while there is none. */
+  beat: number | null
 }
 
 /** How a light looks right now. It fades in fast and out slowly, which is also kinder to the eyes than hard flashes. */
@@ -36,9 +39,18 @@ const FADE_IN = 22 // per second
 const FADE_OUT = 7
 const RIPPLE = 900 // milliseconds
 const OFF_SCREEN = 90 // pixels
-const SMALLEST_RING = 9 // pixels
+/** Rings smaller than this, in pixels, get marks around them, or they would be hard to find. */
+const SMALL_RING = 16
+const COMPASS = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+] as const
 /** The title is in this corner, so names stay out of it. */
-const TITLE = { width: 420, height: 92 }
+const TITLE = { width: 440, height: 112 }
+export const isUnderTitle = (left: number, y: number) => y < TITLE.height && left < TITLE.width
+
 /** The choice of coast and the zoom buttons are in the other one. */
 const BUTTONS = { width: 100, height: 170 }
 
@@ -52,7 +64,7 @@ export class LightPainter {
     const seconds = Math.min(0.1, (now - this.lastPaint) / 1000)
     this.lastPaint = now
     context.clearRect(0, 0, view.width, view.height)
-    if (scene.route) paintRoute(context, view, scene.route)
+    if (scene.route) paintRoute(context, view, scene.route, scene.look)
 
     // The lights that play come last, so that they are never hidden by others.
     const lights = [...scene.lights].sort(
@@ -61,12 +73,13 @@ export class LightPainter {
     context.globalCompositeOperation = 'lighter'
     for (const light of lights) this.paintGlow(context, view, scene, light, now, seconds)
     context.globalCompositeOperation = 'source-over'
-    if (scene.fog) paintFog(context, view, scene.fog)
+    if (scene.fog) paintFog(context, view, scene.fog, scene.look)
     for (const light of lights) this.paintDot(context, view, scene, light, now)
     context.globalAlpha = 1
 
-    if (scene.ring) paintRing(context, view, scene.ring)
-    if (scene.boat) paintBoat(context, view.toScreen(scene.boat))
+    if (scene.ring)
+      paintRing(context, view, scene.ring, scene.look, this.isCalm ? null : scene.beat)
+    if (scene.boat) paintBoat(context, view.toScreen(scene.boat), scene.look)
     paintNames(context, view, scene)
   }
 
@@ -79,9 +92,8 @@ export class LightPainter {
     seconds: number,
   ) {
     const glow = this.glowOf(light)
-    const pattern = patternOf(light, scene.inTime)
     const isWaiting = scene.waiting.has(light.id)
-    const lit = !isWaiting && isLit(pattern, phaseAt(pattern, light.offset, scene.time))
+    const lit = !isWaiting && isLitNow(light, scene)
     if (lit && !glow.wasLit) glow.flashedAt = now
     glow.wasLit = lit
 
@@ -135,6 +147,13 @@ export class LightPainter {
   }
 }
 
+/** Only the lights that play have to flash exactly with their notes. This is quicker for the hundreds of others. */
+function isLitNow(light: Light, { playing, timing, time }: Scene): boolean {
+  if (playing.has(light.id)) return isLitAt(light, timing, time)
+  const pattern = timing.inTime ? light.beatPattern : light.pattern
+  return isLit(pattern, phaseAt(pattern, light.offset, time))
+}
+
 const isOnScreen = (view: View, x: number, y: number) =>
   x > -OFF_SCREEN && y > -OFF_SCREEN && x < view.width + OFF_SCREEN && y < view.height + OFF_SCREEN
 
@@ -166,20 +185,20 @@ function glowPicture(colour: Light['colour']): HTMLCanvasElement {
   return picture
 }
 
-function paintFog(context: CanvasRenderingContext2D, view: View, fog: number) {
+function paintFog(context: CanvasRenderingContext2D, view: View, fog: number, look: Look) {
   context.globalAlpha = fog * 0.3
-  context.fillStyle = '#9fbfba'
+  context.fillStyle = look.soft
   context.fillRect(0, 0, view.width, view.height)
   context.globalAlpha = 1
 }
 
-function paintRoute(context: CanvasRenderingContext2D, view: View, route: Place[]) {
+function paintRoute(context: CanvasRenderingContext2D, view: View, route: Place[], look: Look) {
   context.beginPath()
   for (const place of route) context.lineTo(...view.toScreen(place))
   context.setLineDash([7, 6])
   context.lineWidth = 2
   context.lineCap = 'round'
-  context.strokeStyle = ACCENT
+  context.strokeStyle = look.accent
   context.stroke()
   context.setLineDash([])
 }
@@ -188,17 +207,27 @@ function paintRing(
   context: CanvasRenderingContext2D,
   view: View,
   { place, radius }: NonNullable<Scene['ring']>,
+  look: Look,
+  beat: number | null,
 ) {
+  const push = beat === null ? 0 : (1 - beat) ** 3 // jumps out on the beat and falls back
   context.beginPath()
-  const size = Math.max(SMALLEST_RING, radius * view.pixelsPerKm(place[1]))
-  context.arc(...view.toScreen(place), size, 0, 7)
-  context.lineWidth = 2.5
-  context.strokeStyle = ACCENT
+  const [x, y] = view.toScreen(place)
+  const size = Math.max(3, radius * view.pixelsPerKm(place[1])) + push * 5
+  context.arc(x, y, size, 0, 7)
+  if (size < SMALL_RING) {
+    for (const [right, down] of COMPASS) {
+      context.moveTo(x + right * (size + 5), y + down * (size + 5))
+      context.lineTo(x + right * (size + 14), y + down * (size + 14))
+    }
+  }
+  context.lineWidth = 2.5 + push * 3
+  context.strokeStyle = look.accent
   context.stroke()
 }
 
-function paintBoat(context: CanvasRenderingContext2D, [x, y]: [number, number]) {
-  context.fillStyle = INK
+function paintBoat(context: CanvasRenderingContext2D, [x, y]: [number, number], look: Look) {
+  context.fillStyle = look.ink
   context.beginPath()
   context.moveTo(x - 11, y + 2) // the hull
   context.lineTo(x + 11, y + 2)
@@ -222,12 +251,12 @@ function diamond(context: CanvasRenderingContext2D, x: number, y: number, size: 
 
 /** Names the lights that play, as far as there is room. */
 function paintNames(context: CanvasRenderingContext2D, view: View, scene: Scene) {
-  context.font = "700 14px 'Alegreya Sans', Candara, sans-serif"
+  context.font = `600 14px ${LABELS}`
   context.textAlign = 'left'
   context.textBaseline = 'middle'
   context.lineJoin = 'round'
   const playing = scene.lights.filter((light) => scene.playing.has(light.id))
-  const { pointedAt } = scene
+  const { pointedAt, look } = scene
   const named = pointedAt ? [pointedAt, ...playing.filter((light) => light !== pointedAt)] : playing
 
   const taken: { left: number; right: number; y: number }[] = []
@@ -240,17 +269,16 @@ function paintNames(context: CanvasRenderingContext2D, view: View, scene: Scene)
     const left = fitsRight ? x + 9 : x - 9 - width
     const label = { left, right: left + width, y }
 
-    const isUnderTitle = y < TITLE.height && left < TITLE.width
     const overlaps = taken.some(
       (other) =>
         label.left < other.right + 4 && label.right > other.left - 4 && Math.abs(y - other.y) < 16,
     )
-    if (isUnderTitle || overlaps) continue
+    if (isUnderTitle(left, y) || overlaps) continue
     taken.push(label)
     context.lineWidth = 4
-    context.strokeStyle = 'rgba(4, 31, 34, 0.8)'
+    context.strokeStyle = look.sea
     context.strokeText(light.name, left, y)
-    context.fillStyle = INK
+    context.fillStyle = look.ink
     context.fillText(light.name, left, y)
   }
 }

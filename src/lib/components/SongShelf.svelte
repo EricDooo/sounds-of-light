@@ -57,11 +57,9 @@
       bind:value={studio.song.title}
     />
     <button>Save</button>
+    <button type="button" onclick={share}>Share</button>
+    <button type="button" title="Download the song as a MIDI file" onclick={download}>MIDI</button>
   </form>
-  <div class="share">
-    <button onclick={share}>Share link</button>
-    <button onclick={download}>Download MIDI</button>
-  </div>
   <p aria-live="polite">{message}</p>
 
   {#if studio.saved.length}
@@ -83,27 +81,25 @@
 
 <style>
   form,
-  .share,
   li {
     display: flex;
-    gap: 8px;
+    gap: 6px;
   }
 
   form input,
-  .share button,
   .open {
     flex: 1;
     min-width: 0;
   }
 
-  .share {
-    margin-top: 8px;
+  form button {
+    padding: 0 11px;
   }
 
   p {
-    margin: 4px 0 0;
+    margin: 6px 0 0;
     color: var(--soft);
-    font-size: 14px;
+    font-size: 15.5px;
   }
 
   p:empty {
@@ -112,7 +108,7 @@
 
   summary {
     display: list-item;
-    padding: 11px 0 6px;
+    padding: 10px 0 6px;
     cursor: pointer;
   }
 
@@ -125,7 +121,7 @@
   }
 
   li {
-    margin-bottom: 6px;
+    margin-bottom: 5px;
   }
 
   .open {

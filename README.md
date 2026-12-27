@@ -1,19 +1,22 @@
 # Sounds of Light
 
-Make music from real lighthouses, all around the world. Every lighthouse flashes in its own pattern, and here each pattern plays an instrument.
+Make music from real lighthouses, all around the world. Every lighthouse flashes in its own pattern, and here each pattern plays an instrument, alone or with a band.
 
 Lives at https://ericdoo.com/soundsoflight/. Made with SvelteKit and TypeScript.
 
 ## What it does
 
-- **Listen in:** drag a ring along the coast and hear the lights inside it
-- **Choose:** pick up to 12 lights on the map or by name, from any coasts you like, and give each one an instrument and a volume
+- **Ten genres:** hip hop, lo-fi, funk, house, drum & bass, synthwave, dub, metal, chiptune and ambient. Each has its own drums, bass, chords and sounds for the lights, and its own look. Ambient has no band
+- **Real time:** every light at its true speed, with nothing moved onto the beat and no band
+- **Listen in:** drag a ring along the coast, from 2 to 140 km around, and hear the lights inside it
+- **Choose:** pick lights on the map or by name, from any coasts you like, and give each one an instrument and a volume
 - **Sail past:** draw a route, and a boat hears each light as it passes
 - **Go to:** twelve coasts with a boat trip ready to play, or the whole world
 - **Start at sunset:** the chosen lights come on one by one, in the order it gets dark there tonight
-- **Airport beats:** airport beacons send their name in Morse code, which plays as drums
-- **Fog**, tempo and mood change the whole song
-- Songs can be saved in the browser, shared as a link, or downloaded as a MIDI file with one track for each light
+- **Max lights:** how many can play at once, from 1 to 50. Usually it is 12
+- **Airports:** airport beacons send their name in Morse code, which plays as drums
+- **Tempo, band and fog** change the whole song
+- Songs can be saved in the browser, shared as a link, or downloaded as a MIDI file with one track for each light and each part of the band
 
 ## Develop
 
@@ -34,14 +37,16 @@ Everything runs in the browser. SvelteKit makes one plain page at build time.
 
 1. **Lights** (`src/lib/lights/`): the page downloads the lights and the land once, as two files, and `world.ts` finds the lights in or around a place. Charts write a light as "Fl(2) 10s", two flashes every ten seconds. `chart.ts` turns that into flashes, and `light.ts` picks the pitch and the instrument that suit the light.
 2. **Hearing** (`src/lib/hearing.ts`): which lights can be heard at a moment of the song, and how loud each one is.
-3. **Music** (`src/lib/music/`): `composer.ts` turns flashes into notes that fit the chord of the moment (`harmony.ts`). The same song always gives the same notes, so the player and the MIDI file match. `player.ts` hands the notes to the instruments (`instruments.ts`), which are made from plain tones and noise, without recordings.
+3. **Music** (`src/lib/music/`): `composer.ts` turns flashes into notes that fit the chord of the moment (`harmony.ts`). The same song always gives the same notes, so the player and the MIDI file match. `genres.ts` has everything that makes a genre, and `band.ts` turns its lines into the notes of the band. `player.ts` hands the notes to `strike.ts`, which plays them with the instruments (`sounds.ts`) and drums (`drums.ts`). These are made from plain tones and noise, without recordings. `room.ts` is the echo and everything else that happens to the sound as a whole.
 4. **Map** (`src/lib/map/`): the sea and the land are painted when the map moves, and the lights in every frame. To stay fast, `land-painter.ts` leaves out land beside the window and details too small to see, and the map shows at most 800 lights at once, the strongest first.
-5. **Places** (`src/lib/places.ts`): the coasts in the "Go to" menu, each with a view, a spot for the ring and a boat trip.
+5. **Looks** (`src/lib/looks.ts`): the colours, the lettering and the pattern on the land for each genre, for the page and the map alike. The lights keep their real colours.
+6. **Places** (`src/lib/places.ts`): the coasts in the "Go to" menu, each with a view, a spot for the ring and a boat trip.
 
 A song is one plain object (`song.ts`). `studio.svelte.ts` holds the one on the page and everything that can be done with it. The page is `src/routes/+page.svelte` and its parts are in `src/lib/components/`.
 
 - **Light seconds:** patterns are kept in the seconds of the real light. Music runs faster than that: at 90 beats a minute, three times as fast.
-- **Shared links** hold the song after the `#`, which browsers don't send to the server. `sharing.ts` writes and reads them. Saved songs are links too, so old links have to keep working.
+- **A new genre** needs an entry in `genres.ts` and one in `looks.ts`. The tests check that its lines are complete.
+- **Shared links** hold the song after the `#`, which browsers don't send to the server. `sharing.ts` writes and reads them. Saved songs are links too, so old links have to keep working. The first version had moods instead of genres, and two of them live on as hidden genres.
 
 ## Data
 

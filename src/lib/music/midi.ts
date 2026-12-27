@@ -1,25 +1,73 @@
 import type { Note } from './composer.ts'
-import type { Instrument } from './instruments.ts'
+import type { Drum } from './drums.ts'
+import type { Sound } from './sounds.ts'
+import { isDrum } from './strike.ts'
 
 const TICKS_PER_BEAT = 480
 const TICKS_PER_LIGHT_SECOND = TICKS_PER_BEAT / 2
 const DRUM_CHANNEL = 9
 
-/** The closest sound in the standard list that every music program knows, counted from 0. Each has its own channel. */
-const PROGRAMS: Partial<Record<Instrument, { channel: number; program: number }>> = {
-  bell: { channel: 0, program: 9 }, // glockenspiel
-  pluck: { channel: 1, program: 45 }, // plucked strings
-  marimba: { channel: 2, program: 12 },
-  pad: { channel: 3, program: 89 }, // warm pad
-  bass: { channel: 4, program: 33 }, // fingered bass
+/** The closest sound in the standard list that every music program knows, counted from 0. */
+const PROGRAMS: Record<Sound, number> = {
+  bell: 9,
+  pluck: 45,
+  marimba: 12,
+  pad: 89,
+  bass: 33,
+  vibes: 11,
+  musicBox: 10,
+  kalimba: 108,
+  electricPiano: 4,
+  glassBell: 98,
+  cleanGuitar: 26,
+  nylonGuitar: 24,
+  uprightBass: 32,
+  slapBass: 36,
+  clavinet: 7,
+  skank: 27,
+  wahGuitar: 28,
+  chug: 28,
+  powerChord: 30,
+  leadGuitar: 30,
+  tapping: 29,
+  dirtyBass: 34,
+  horns: 61,
+  strings: 50,
+  tapeStrings: 48,
+  polySynth: 90,
+  stab: 55,
+  synthPluck: 80,
+  analogBass: 38,
+  reese: 39,
+  sub: 39,
+  melodica: 22,
+  organ: 16,
+  organBass: 38,
+  housePiano: 1,
+  square: 80,
+  thinPulse: 80,
+  softPulse: 80,
+  triangle: 79,
+  chipBass: 38,
 }
 
-const DRUM_NOTES: Partial<Record<Instrument, number>> = { kick: 36, clap: 39, shaker: 70 }
+const DRUM_NOTES: Record<Drum, number> = {
+  kick: 36,
+  snare: 38,
+  clap: 39,
+  rim: 37,
+  tom: 45,
+  hat: 42,
+  open: 46,
+  crash: 49,
+  shaker: 70,
+}
 
-/** Makes a MIDI file with one track for each light. */
+/** Makes a MIDI file with one track for each light and for everyone in the band. */
 export function midiFile(notes: Note[], beatsPerMinute: number, title: string): Uint8Array {
   const tracks = [tempoTrack(beatsPerMinute, title)]
-  for (const ofLight of groupByLight(notes)) tracks.push(lightTrack(ofLight))
+  const channels = channelsFor(notes)
+  for (const ofPlayer of groupByPlayer(notes)) tracks.push(playerTrack(ofPlayer, channels))
   const header = [...uint16(1), ...uint16(tracks.length), ...uint16(TICKS_PER_BEAT)]
   return new Uint8Array([
     ...chunk('MThd', header),
@@ -42,17 +90,27 @@ function tempoTrack(beatsPerMinute: number, title: string): number[] {
   ])
 }
 
-function lightTrack(notes: Note[]): number[] {
-  const { light, instrument } = notes[0]!
-  const program = PROGRAMS[instrument]
-  const channel = program?.channel ?? DRUM_CHANNEL
+/** Each sound has a channel of its own. There are fewer in a song than the fifteen that a file has room for. */
+function channelsFor(notes: Note[]): Map<Note['sound'], number> {
+  const channels = new Map<Note['sound'], number>()
+  for (const { sound } of notes) {
+    if (channels.has(sound) || isDrum(sound)) continue
+    const channel = channels.size
+    channels.set(sound, channel < DRUM_CHANNEL ? channel : channel + 1)
+  }
+  return channels
+}
 
-  const events: Event[] = [{ tick: 0, bytes: text(light.name) }]
-  if (program) events.push({ tick: 0, bytes: [0xc0 | channel, program.program] })
+function playerTrack(notes: Note[], channels: Map<Note['sound'], number>): number[] {
+  const { track: name, sound } = notes[0]!
+  const channel = channels.get(sound) ?? DRUM_CHANNEL
+
+  const events: Event[] = [{ tick: 0, bytes: text(name) }]
+  if (!isDrum(sound)) events.push({ tick: 0, bytes: [0xc0 | channel, PROGRAMS[sound]] })
   for (const note of notes) {
     const start = Math.max(0, Math.round(note.time * TICKS_PER_LIGHT_SECOND))
     const end = start + Math.max(1, Math.round(note.length * TICKS_PER_LIGHT_SECOND))
-    const pitch = program ? note.pitch : drumNote(note)
+    const pitch = isDrum(note.sound) ? DRUM_NOTES[note.sound] : note.pitch
     const velocity = Math.min(127, Math.max(1, Math.round(note.loudness * 110)))
     events.push({ tick: start, bytes: [0x90 | channel, pitch, velocity] })
     events.push({ tick: end, bytes: [0x80 | channel, pitch, 0] })
@@ -60,15 +118,13 @@ function lightTrack(notes: Note[]): number[] {
   return track(events)
 }
 
-const drumNote = ({ instrument, isStrong }: Note) =>
-  DRUM_NOTES[instrument === 'kit' ? (isStrong ? 'kick' : 'shaker') : instrument] ?? 36
-
-function groupByLight(notes: Note[]): Note[][] {
+function groupByPlayer(notes: Note[]): Note[][] {
   const groups = new Map<string, Note[]>()
   for (const note of notes) {
-    const group = groups.get(note.light.id)
+    const player = note.light?.id ?? note.track
+    const group = groups.get(player)
     if (group) group.push(note)
-    else groups.set(note.light.id, [note])
+    else groups.set(player, [note])
   }
   return [...groups.values()]
 }

@@ -3,10 +3,11 @@
   import { everyFrame } from '../every-frame.ts'
   import type { Place } from '../geography.ts'
   import type { Light } from '../lights/light.ts'
-  import { lightsIn } from '../lights/world.ts'
+  import { lightsIn, placeOf } from '../lights/world.ts'
   import { paintGround } from '../map/ground.ts'
   import { LightPainter } from '../map/light-painter.ts'
   import { View } from '../map/view.ts'
+  import { LOOKS } from '../looks.ts'
   import type { Studio } from '../studio.svelte.ts'
 
   let { studio, onfull }: { studio: Studio; onfull: () => void } = $props()
@@ -29,6 +30,7 @@
   let ground: HTMLCanvasElement
   let sky: HTMLCanvasElement
 
+  const look = $derived(LOOKS[studio.song.genre])
   const view = new View()
   /** Once someone has moved the map, it stays where it is when the window changes size. */
   let hasMoved = false
@@ -80,6 +82,11 @@
     untrack(goToDestination)
   })
 
+  $effect(() => {
+    void look
+    isGroundReady = false
+  })
+
   function currentScene() {
     const { song, time, entrances, ear } = studio
     const heard = studio.hear()
@@ -94,12 +101,14 @@
       playing: new Set(heard.filter((voice) => voice.loudness > 0).map((voice) => voice.light.id)),
       waiting: new Set(waiting.map((voice) => voice.light.id)),
       time,
-      inTime: song.inTime,
+      timing: studio.timing,
       fog: song.fog / 100,
       ring: song.mode === 'choose' ? null : { place: ear, radius: song.ring.radius },
       route: song.mode === 'sail' ? drawn : null,
       boat: studio.boat,
       pointedAt,
+      look,
+      beat: studio.beat,
     }
   }
 
@@ -119,14 +128,14 @@
 
   function goToDestination() {
     const isNarrow = view.width < 600
-    view.fit(studio.destination, { top: isNarrow ? 84 : 24, bottom: 8, side: 10 })
+    view.fit(studio.destination, { top: isNarrow ? 84 : 24, bottom: isNarrow ? 8 : 24, side: 10 })
     studio.shown = view.bounds // right away, since nothing is painted while the page is in the background
     hasMoved = false
     isGroundReady = false
   }
 
   function paintGroundAgain() {
-    paintGround(ground.getContext('2d')!, view, pixelRatio)
+    paintGround(ground.getContext('2d')!, view, pixelRatio, look)
     studio.shown = view.bounds
     isGroundReady = true
   }
@@ -171,11 +180,16 @@
     if (mode === 'sail') return { kind: 'route', route: [view.toPlace(x, y)] }
     if (mode === 'listen') {
       const [ringX, ringY] = view.toScreen(ring.place)
-      const radius = Math.max(26, ring.radius * view.pixelsPerKm(ring.place[1]))
-      if (Math.hypot(x - ringX, y - ringY) < radius)
+      if (Math.hypot(x - ringX, y - ringY) < Math.max(26, ringSize()))
         return { kind: 'ring', grip: [x - ringX, y - ringY] }
     }
     return { kind: 'map', last: [x, y] }
+  }
+
+  /** From the middle to the edge, in pixels. */
+  function ringSize(): number {
+    const { place, radius } = studio.song.ring
+    return radius * view.pixelsPerKm(place[1])
   }
 
   function movePointer(event: PointerEvent) {
@@ -231,7 +245,11 @@
   }
 
   function tap(x: number, y: number) {
-    if (studio.song.mode === 'listen') studio.song.ring.place = view.toPlace(x, y)
+    if (studio.song.mode === 'listen') {
+      // A finger can't put a tiny ring exactly on a light, so it jumps there.
+      const light = ringSize() < NEAR_FINGER ? lightNear([x, y], NEAR_FINGER) : null
+      studio.song.ring.place = light ? placeOf(light) : view.toPlace(x, y)
+    }
     if (studio.song.mode === 'choose') {
       const light = lightNear([x, y], NEAR_FINGER)
       if (light && !studio.pick(light.id)) onfull()
@@ -254,8 +272,9 @@
     const step = ARROWS[event.key]
     if (!step || studio.song.mode !== 'listen') return
     event.preventDefault()
-    const [longitude, latitude] = studio.song.ring.place
-    studio.song.ring.place = [longitude + step[0], latitude + step[1]]
+    const { place, radius } = studio.song.ring
+    const pace = Math.min(1, radius / 60)
+    studio.song.ring.place = [place[0] + step[0] * pace, place[1] + step[1] * pace]
   }
 </script>
 

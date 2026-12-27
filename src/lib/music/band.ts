@@ -1,0 +1,82 @@
+import type { Note } from './composer.ts'
+import type { Drum } from './drums.ts'
+import type { Genre, Part } from './genres.ts'
+import { BAR, chordAt, lowNote, within, type Chord } from './harmony.ts'
+import { STEP, swung } from '../lights/pattern.ts'
+
+const STEPS_IN_BAR = BAR / STEP
+const BARS_TO_FILL = 8
+
+/** How hard a drum is hit: X is an accent and o is barely there. A dot is a rest. */
+const HITS: Record<string, number> = { X: 1, x: 0.72, o: 0.34 }
+
+/**
+ * The band that plays along with the lights. A line has a sign for each sixteenth note, and starts over when it ends:
+ * r is the root of the chord, R the same an octave up, 5 and 7 its other notes, x all of them, and - holds the note.
+ */
+export function bandNotes(genre: Genre, loudness: number, from: number, to: number): Note[] {
+  const { swing } = genre.timing
+  const notes: Note[] = []
+  const lastStep = Math.floor(to / STEP)
+  for (let step = Math.max(0, Math.floor(from / STEP) - 1); step <= lastStep; step++) {
+    const time = swung(step * STEP, swing)
+    if (time <= from || time > to) continue
+    notes.push(
+      ...drumsAt(genre, step, time),
+      ...genre.parts.flatMap((part) => partAt(genre, part, step, time)),
+    )
+  }
+  return notes.map((note) => ({ ...note, loudness: note.loudness * loudness }))
+}
+
+function drumsAt({ drums, fill }: Genre, step: number, time: number): Note[] {
+  const bar = Math.floor(step / STEPS_IN_BAR)
+  const isFill = fill && bar % BARS_TO_FILL === BARS_TO_FILL - 1
+  const lines = Object.entries(isFill ? { ...drums, ...fill } : drums) as [Drum, string][]
+  return lines.flatMap(([drum, line]) => {
+    const hit = HITS[signAt(line, step)]
+    return hit ? [bandNote('Drums', drum, time, hit)] : []
+  })
+}
+
+function partAt(genre: Genre, part: Part, step: number, time: number): Note[] {
+  const sign = signAt(part.line, step)
+  if (sign === '.' || sign === '-') return []
+  let steps = 1
+  while (signAt(part.line, step + steps) === '-') steps++
+
+  const pitches = pitchesFor(part, sign, step, chordAt(genre, step * STEP))
+  return pitches.map((pitch) => ({
+    ...bandNote(part.name, part.sound, time, part.loudness),
+    pitch,
+    length: steps * STEP,
+    isDouble: part.isDouble,
+  }))
+}
+
+function pitchesFor({ plays }: Part, sign: string, step: number, chord: Chord): number[] {
+  if (plays === 'chords') return chord.map((note) => within(note, [55, 66]))
+  if (plays === 'arpeggio') return [within(chord[step % chord.length]!, [72, 83])]
+  const root = lowNote(chord[0]!)
+  if (sign === 'R') return [root + 12]
+  if (sign === '5') return [lowNote(chord[2]!)]
+  if (sign === '7') return [lowNote(chord[3] ?? chord[1]!)]
+  return [root]
+}
+
+/** The spaces in a line are only there to read it better. */
+function signAt(line: string, step: number): string {
+  const signs = line.replaceAll(' ', '')
+  return signs[step % signs.length]!
+}
+
+const bandNote = (name: string, sound: Note['sound'], time: number, loudness: number): Note => ({
+  track: name,
+  light: null,
+  sound,
+  pitch: 60,
+  time,
+  length: STEP,
+  loudness,
+  pan: 0,
+})

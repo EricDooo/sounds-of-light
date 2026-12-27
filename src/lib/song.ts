@@ -1,7 +1,7 @@
 import type { Bounds, Place } from './geography.ts'
 import type { Light } from './lights/light.ts'
 import { lightById, lightsIn, placeOf } from './lights/world.ts'
-import type { Mood } from './music/harmony.ts'
+import { GENRES, genreOf, hasBand, type GenreId } from './music/genres.ts'
 import type { Instrument } from './music/instruments.ts'
 import { DESTINATIONS, viewOf, type DestinationId } from './places.ts'
 
@@ -16,13 +16,19 @@ export interface Song {
   ring: { place: Place; radius: number }
   route: Place[]
   picked: string[]
+  /** How many lights can be heard at once. */
+  most: number
   /** Changes made to single lights, by their id. Lights without one keep their usual sound. */
   instruments: Record<string, Instrument>
   volumes: Record<string, number>
   muted: string[]
+  genre: GenreId
   beatsPerMinute: number
-  mood: Mood
+  /** How loud the band is, from 0 to 100. */
+  band: number
   inTime: boolean
+  /** Whether the lights play as they really flash, at their own speed and without a band. */
+  realTime: boolean
   /** From 0 to 100. */
   fog: number
   /** Whether airport beacons play along. */
@@ -31,11 +37,24 @@ export interface Song {
   atSunset: boolean
 }
 
-export const RING = { smallest: 15, largest: 140, step: 5 } // kilometres
+/** In kilometres. The small ones are closer together, to pick out a harbour or a single light. */
+export const RING_SIZES = [
+  2,
+  3,
+  4,
+  5,
+  6,
+  8,
+  10,
+  12,
+  ...Array.from({ length: 26 }, (_, i) => 15 + 5 * i),
+]
 export const TEMPO = { slowest: 30, fastest: 240, step: 5 }
-/** More lights than this at once turn into a wall of sound. */
-export const MOST_LIGHTS = 12
+/** How many lights can be heard at once. Many of them turn into a wall of sound, so usually it is a dozen. */
+export const LIGHTS = { fewest: 1, most: 50, usual: 12 }
 export const ROUTE_POINTS = 32
+export const USUAL_BAND = 60
+const STARTER_GENRE = 'hiphop'
 
 export function starterSong(destination: DestinationId = 'scotland'): Song {
   const { start, route, bounds } = DESTINATIONS[destination]
@@ -44,22 +63,32 @@ export function starterSong(destination: DestinationId = 'scotland'): Song {
     mode: 'listen',
     ring: { place: start as Place, radius: 60 },
     route: route as Place[],
-    picked: balancedMix(lightsIn(bounds as Bounds).filter(hasOwnName)),
+    picked: balancedMix(lightsIn(bounds as Bounds).filter(hasOwnName), LIGHTS.usual),
+    most: LIGHTS.usual,
     instruments: {},
     volumes: {},
     muted: [],
-    beatsPerMinute: 90,
-    mood: 'calm',
+    genre: STARTER_GENRE,
+    beatsPerMinute: GENRES[STARTER_GENRE].beatsPerMinute,
+    band: USUAL_BAND,
     inTime: true,
+    realTime: false,
     fog: 0,
     airports: false,
     atSunset: false,
   }
 }
 
+const REAL_TEMPO = 30 // beats per minute: a second of a light then takes a second
+
+/** The song with the settings that count right now. The others are kept for when real time is switched off again. */
+export const asPlayed = (song: Song): Song =>
+  song.realTime ? { ...song, beatsPerMinute: REAL_TEMPO, band: 0, inTime: false } : song
+
 /** Lights without a name on the map are called after a neighbour, such as "Near Lismore". */
 export const hasOwnName = (light: Light) => !/^(Near |Lone light)/.test(light.name)
 
+/** For the usual number of lights. */
 const BALANCE: Partial<Record<Instrument, number>> = {
   bass: 2,
   pad: 1,
@@ -69,29 +98,48 @@ const BALANCE: Partial<Record<Instrument, number>> = {
 }
 const SHORTEST_IN_MIX = 3 // light seconds
 
-/** Takes the first lights that go well together: some of every sound, and no two patterns of the same length. */
-export function balancedMix(lights: Light[]): string[] {
-  const wanted = { ...BALANCE }
-  const lengths = new Set<number>()
+/** Takes the first lights that go well together: some of every sound, and few patterns of the same length. */
+export function balancedMix(lights: Light[], most: number): string[] {
+  const share = most / LIGHTS.usual
+  const wanted = Object.fromEntries(
+    Object.entries(BALANCE).map(([instrument, count]) => [instrument, Math.ceil(count * share)]),
+  )
+  const lengths = new Map<number, number>()
   const mix: string[] = []
   for (const { id, instrument, beatPattern } of lights) {
     const { length } = beatPattern
-    if (!wanted[instrument] || lengths.has(length) || length < SHORTEST_IN_MIX) continue
+    const alike = lengths.get(length) ?? 0
+    if (!wanted[instrument] || alike >= share || length < SHORTEST_IN_MIX) continue
     wanted[instrument]--
-    lengths.add(length)
+    lengths.set(length, alike + 1)
     mix.push(id)
   }
-  return mix
+  return mix.slice(0, most)
 }
 
+/** The picked lights that can be heard. The others wait until more are allowed again. */
+export const picksOf = (song: Song) => song.picked.slice(0, song.most)
+
 export const instrumentOf = (song: Song, light: Light) =>
-  song.instruments[light.id] ?? light.instrument
+  song.instruments[light.id] ?? (hasBand(genreOf(song.genre)) ? inBand(light) : light.instrument)
+
+const OFTEN = 5 // light seconds
+
+/** Most lights are bells, which would all sound alike next to a band. So there the rhythm decides too. */
+function inBand({ instrument, beatPattern }: Light): Instrument {
+  if (instrument !== 'bell') return instrument
+  if (beatPattern.flashes.length > 1) return 'pluck'
+  return beatPattern.length <= OFTEN ? 'marimba' : 'bell'
+}
+
 export const volumeOf = (song: Song, light: Light) => song.volumes[light.id] ?? 100
 
 /** The part of the map where a song takes place. */
 export function whereIs(song: Song): Bounds {
   if (song.mode === 'listen') return viewOf([song.ring.place])
   if (song.mode === 'sail') return viewOf(song.route)
-  const picked = song.picked.map(lightById).filter((light) => light !== undefined)
+  const picked = picksOf(song)
+    .map(lightById)
+    .filter((light) => light !== undefined)
   return viewOf(picked.length ? picked.map(placeOf) : [song.ring.place])
 }

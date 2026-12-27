@@ -1,13 +1,15 @@
 import type { Place } from './geography.ts'
 import { lightById, placeOf } from './lights/world.ts'
-import { MOODS, type Mood } from './music/harmony.ts'
+import { isGenre, type GenreId } from './music/genres.ts'
 import { isInstrument, type Instrument } from './music/instruments.ts'
 import {
-  MOST_LIGHTS,
-  RING,
+  LIGHTS,
+  picksOf,
+  RING_SIZES,
   ROUTE_POINTS,
   starterSong,
   TEMPO,
+  USUAL_BAND,
   type Mode,
   type Song,
 } from './song.ts'
@@ -21,15 +23,19 @@ export function writeSong(song: Song): string {
   const write = (name: string, value: string) => value && fields.set(name, value)
 
   write('title', song.title)
-  if (song.mode !== 'choose') write('ring', writePlace(song.ring.place) + '_' + song.ring.radius)
-  if (song.mode === 'sail') write('route', song.route.map(writePlace).join('.'))
-  if (song.mode === 'choose') write('lights', song.picked.join('.'))
+  if (song.mode !== 'choose')
+    write('ring', writePlace(song.ring.place, 10) + '_' + song.ring.radius)
+  if (song.mode === 'sail') write('route', song.route.map((place) => writePlace(place)).join('.'))
+  if (song.mode === 'choose') write('lights', picksOf(song).join('.'))
+  if (song.most !== LIGHTS.usual) write('most', String(song.most))
   write('sounds', writePairs(song.instruments))
   write('volumes', writePairs(song.volumes))
   write('muted', song.muted.join('.'))
   write('tempo', String(song.beatsPerMinute))
-  write('mood', song.mood)
+  write('genre', song.genre)
+  if (song.band !== USUAL_BAND) write('band', String(song.band))
   if (!song.inTime) write('loose', '1')
+  if (song.realTime) write('real', '1')
   if (song.fog) write('fog', String(song.fog))
   if (song.airports) write('airports', '1')
   if (song.atSunset) write('sunset', '1')
@@ -48,8 +54,8 @@ export function readSong(hash: string): Song | null {
     .split('.')
     .map(readPlace)
     .filter((place) => place !== null)
-  const picked = [...new Set(knownLights(read('lights')))].slice(0, MOST_LIGHTS)
-  const mood = read('mood')
+  const most = readNumber(read('most'), LIGHTS.fewest, LIGHTS.most) ?? LIGHTS.usual
+  const picked = [...new Set(knownLights(read('lights')))].slice(0, most)
   return {
     title: read('title').slice(0, 60),
     mode,
@@ -59,12 +65,15 @@ export function readSong(hash: string): Song | null {
     },
     route: route.length >= 2 ? route.slice(0, ROUTE_POINTS) : usual.route,
     picked: fields.has('lights') || mode === 'choose' ? picked : usual.picked,
+    most,
     instruments: readInstruments(read('sounds')),
     volumes: readVolumes(read('volumes')),
     muted: knownLights(read('muted')),
+    genre: readGenre(read('genre'), read('mood')) ?? usual.genre,
+    band: readNumber(read('band'), 0, 100) ?? USUAL_BAND,
     beatsPerMinute: readNumber(read('tempo'), TEMPO.slowest, TEMPO.fastest) ?? usual.beatsPerMinute,
-    mood: isMood(mood) ? mood : usual.mood,
     inTime: !read('loose'),
+    realTime: Boolean(read('real')),
     fog: readNumber(read('fog'), 0, 100) ?? 0,
     airports: Boolean(read('airports')),
     atSunset: Boolean(read('sunset')),
@@ -72,7 +81,13 @@ export function readSong(hash: string): Song | null {
 }
 
 const isMode = (text: string): text is Mode => ['listen', 'choose', 'sail'].includes(text)
-const isMood = (text: string): text is Mood => Object.hasOwn(MOODS, text)
+
+/** Links from the first version have a mood instead of a genre. */
+function readGenre(genre: string, mood: string): GenreId | null {
+  if (isGenre(genre)) return genre
+  if (mood === 'calm') return 'ambient'
+  return mood === 'dark' || mood === 'dreamy' ? mood : null
+}
 
 const knownLights = (text: string) => text.split('.').filter((id) => lightById(id))
 
@@ -81,11 +96,12 @@ function placeOfFirst(ids: string[]): Place | null {
   return light ? placeOf(light) : null
 }
 
-/** Hundredths of a degree, less than a kilometre, such as "-605_5655". */
-const writePlace = (place: Place) => place.map((degrees) => Math.round(degrees * 100)).join('_')
+/** Hundredths of a degree, about a kilometre, such as "-605_5655". For a small ring that isn't fine enough. */
+const writePlace = (place: Place, finer = 1) =>
+  place.map((degrees) => Math.round(degrees * 100 * finer) / finer).join('_')
 
 function readPlace(text: string): Place | null {
-  const match = text.match(/^(-?\d{1,5})_(-?\d{1,4})$/)
+  const match = text.match(/^(-?\d{1,5}(?:\.\d)?)_(-?\d{1,4}(?:\.\d)?)$/)
   if (!match) return null
   const [longitude, latitude] = [Number(match[1]) / 100, Number(match[2]) / 100]
   return Math.abs(longitude) <= 200 && Math.abs(latitude) <= 85 ? [longitude, latitude] : null
@@ -94,7 +110,7 @@ function readPlace(text: string): Place | null {
 function readRing(text: string): Song['ring'] | null {
   const end = text.lastIndexOf('_')
   const place = readPlace(text.slice(0, end))
-  const radius = readNumber(text.slice(end + 1), RING.smallest, RING.largest)
+  const radius = readNumber(text.slice(end + 1), RING_SIZES[0]!, RING_SIZES.at(-1)!)
   return place && radius ? { place, radius } : null
 }
 

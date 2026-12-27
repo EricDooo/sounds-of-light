@@ -9,17 +9,19 @@ import {
 } from './hearing.ts'
 import type { Light } from './lights/light.ts'
 import { allLights, lightsIn, placeOf } from './lights/world.ts'
-import type { Voice } from './music/composer.ts'
+import { timingOf, type Voice } from './music/composer.ts'
+import { genreOf, hasBand, type GenreId } from './music/genres.ts'
+import { BEAT } from './music/harmony.ts'
 import type { Instrument } from './music/instruments.ts'
-import { speedOf } from './music/light-clock.ts'
 import { midiFile } from './music/midi.ts'
 import { Player } from './music/player.ts'
 import { DESTINATIONS, viewOf, type DestinationId } from './places.ts'
 import { savedSongs, storeSongs, type SavedSong } from './saved-songs.ts'
 import { readSong, writeSong } from './sharing.ts'
 import {
+  asPlayed,
   balancedMix,
-  MOST_LIGHTS,
+  picksOf,
   ROUTE_POINTS,
   starterSong,
   whereIs,
@@ -43,17 +45,20 @@ export class Studio {
   /** The lights that were there before "Clear" or "Surprise me", to be able to go back. */
   private before = $state<string[] | null>(null)
 
-  readonly isFull = $derived(this.song.picked.length >= MOST_LIGHTS)
+  readonly isFull = $derived(this.song.picked.length >= this.song.most)
   readonly canUndo = $derived(this.before !== null)
+  /** How flashes are moved onto the beat, for the map and the list to flash when the notes play. */
+  readonly timing = $derived(timingOf(genreOf(this.song.genre), asPlayed(this.song).inTime))
   readonly entrances = $derived(
     this.song.atSunset && this.song.mode === 'choose'
-      ? sunsetEntrances(this.song.picked, new Date())
+      ? sunsetEntrances(picksOf(this.song), new Date())
       : new Map<string, number>(),
   )
 
   private player = new Player(
     (from, to) => notesBetween(this.song, this.entrances, from, to),
-    speedOf(this.song.beatsPerMinute),
+    this.song.genre,
+    this.song.beatsPerMinute,
   )
 
   /** Light seconds since the song started. The lights also blink when nothing plays. */
@@ -69,6 +74,12 @@ export class Studio {
       lights.length === this.listed.length && lights.every((light, i) => light === this.listed[i])
     if (!isSame) this.listed = lights
     return voices
+  }
+
+  /** How far the band is into its beat, from 0 to 1. Null if it isn't playing. */
+  get beat(): number | null {
+    const isHeard = asPlayed(this.song).band > 0 && hasBand(genreOf(this.song.genre))
+    return this.isPlaying && isHeard ? (Math.max(0, this.time) / BEAT) % 1 : null
   }
 
   get ear(): Place {
@@ -97,14 +108,30 @@ export class Studio {
     this.song = song
     this.destination = whereIs(song)
     this.before = null
-    this.player.setSpeed(speedOf(song.beatsPerMinute))
+    this.setStyle()
     this.player.setFog(song.fog / 100)
     this.hear()
   }
 
   setTempo(beatsPerMinute: number) {
     this.song.beatsPerMinute = beatsPerMinute
-    this.player.setSpeed(speedOf(beatsPerMinute))
+    this.setStyle()
+  }
+
+  setRealTime(isOn: boolean) {
+    this.song.realTime = isOn
+    this.setStyle()
+  }
+
+  private setStyle() {
+    this.player.setStyle(this.song.genre, asPlayed(this.song).beatsPerMinute)
+  }
+
+  /** Every genre starts at the tempo it usually has, with its band. */
+  setGenre(genre: GenreId) {
+    this.song.genre = genre
+    this.song.realTime = false
+    this.setTempo(genreOf(genre).beatsPerMinute)
   }
 
   setFog(fog: number) {
@@ -142,13 +169,13 @@ export class Studio {
   // Picking lights
 
   isPicked(id: string) {
-    return this.song.picked.includes(id)
+    return picksOf(this.song).includes(id)
   }
 
   /** Adds a light, or takes it out again. Returns false if there is no room. */
   pick(id: string): boolean {
     this.before = null
-    if (this.isPicked(id)) this.song.picked = this.song.picked.filter((other) => other !== id)
+    if (this.isPicked(id)) this.song.picked = picksOf(this.song).filter((other) => other !== id)
     else if (this.isFull) return false
     else this.song.picked.push(id)
     this.hear()
@@ -166,14 +193,14 @@ export class Studio {
   /** Turns the lights in the ring into a song. */
   keepRing() {
     const lights = this.hear().map((voice) => voice.light.id)
-    this.replacePicked(lights.slice(0, MOST_LIGHTS))
+    this.replacePicked(lights.slice(0, this.song.most))
     this.setMode('choose')
   }
 
   /** Mixes some of the lights on the map. */
   surprise() {
     const shuffled = lightsIn(this.shown).sort(() => Math.random() - 0.5)
-    this.replacePicked(balancedMix(shuffled))
+    this.replacePicked(balancedMix(shuffled, this.song.most))
   }
 
   clear() {
@@ -237,7 +264,7 @@ export class Studio {
   }
 
   midi(): Uint8Array {
-    const { beatsPerMinute, title } = this.song
+    const { beatsPerMinute, title } = asPlayed(this.song)
     return midiFile(
       wholeSong(this.song, this.entrances),
       beatsPerMinute,

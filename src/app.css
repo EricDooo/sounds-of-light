@@ -1,19 +1,21 @@
-/* Colours and the look of the basic elements. Everything else is in the components. */
-@import '@fontsource/alegreya-sans/latin-400.css';
-@import '@fontsource/alegreya-sans/latin-500.css';
-@import '@fontsource/alegreya-sans/latin-500-italic.css';
-@import '@fontsource/alegreya-sans/latin-700.css';
-@import '@fontsource/alegreya-sans/latin-800.css';
+/* The look of the basic elements. Everything else is in the components, and the colours are in src/lib/looks.ts. */
+@import '@fontsource/barlow-semi-condensed/latin-400.css';
+@import '@fontsource/barlow-semi-condensed/latin-500.css';
+@import '@fontsource/barlow-semi-condensed/latin-600.css';
 
-/* It is always night here, so there is only one set of colours. The ones of the map are in src/lib/map/colours.ts. */
+/* The lettering of the genres */
+@import '@fontsource/sedgwick-ave-display/latin-400.css';
+@import '@fontsource/gaegu/latin-700.css';
+@import '@fontsource/shrikhand/latin-400.css';
+@import '@fontsource/unbounded/latin-700.css';
+@import '@fontsource/saira-stencil-one/latin-400.css';
+@import '@fontsource/monoton/latin-400.css';
+@import '@fontsource/rammetto-one/latin-400.css';
+@import '@fontsource/new-rocker/latin-400.css';
+@import '@fontsource/press-start-2p/latin-400.css';
+@import '@fontsource/gruppo/latin-400.css';
+
 :root {
-  --sea: #042027;
-  --deep: #03191e;
-  --ink: #eef5ea;
-  --soft: #a5c6be;
-  --rule: #1f5554;
-  --button: #1f5554;
-  --accent: #ff6aa9;
   color-scheme: dark;
 }
 
@@ -28,18 +30,17 @@ body {
 
 body {
   margin: 0;
-  color: var(--ink);
-  background: var(--deep);
+  background: #0f0b0a;
   font:
-    16px/1.4 'Alegreya Sans',
-    Candara,
+    17px/1.35 'Barlow Semi Condensed',
+    'Arial Narrow',
     sans-serif;
 }
 
 h2 {
   margin: 0;
-  font-size: 21px;
-  font-weight: 700;
+  font-size: 19px;
+  font-weight: 600;
 }
 
 a {
@@ -50,12 +51,12 @@ button,
 select,
 input[type='search'],
 input[type='text'] {
-  min-height: 44px;
-  padding: 0 14px;
-  color: inherit;
-  background: var(--button);
+  min-height: 40px;
+  padding: 0 13px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   font: inherit;
   font-weight: 500;
 }
@@ -69,10 +70,17 @@ select {
   padding: 0 8px;
 }
 
+option {
+  color: var(--ink);
+  background: var(--panel);
+}
+
 input[type='search'],
 input[type='text'] {
-  background: var(--sea);
-  box-shadow: inset 0 0 0 1px var(--rule);
+  background: transparent;
+  box-shadow: inset 0 -1px var(--soft);
+  border-radius: 0;
+  padding: 0 2px;
 }
 
 ::placeholder {
@@ -82,26 +90,72 @@ input[type='text'] {
 
 button:hover:not(:disabled),
 select:hover {
-  background: #2a6765;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
 }
 
 button:disabled {
-  opacity: 0.45;
-  cursor: default;
+  opacity: 0.4;
 }
 
+/* A thin line with a round handle */
 input[type='range'] {
   width: 110px;
-  height: 44px;
+  height: 40px;
   margin: 0;
-  accent-color: var(--accent);
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
 }
 
+input[type='range']::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--soft);
+}
+
+input[type='range']::-moz-range-track {
+  height: 2px;
+  background: var(--soft);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -8px;
+  background: var(--accent);
+  border-radius: 50%;
+  appearance: none;
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 50%;
+}
+
+/* A switch */
 input[type='checkbox'] {
-  width: 20px;
+  flex: none;
+  width: 34px;
   height: 20px;
   margin: 0;
-  accent-color: var(--accent);
+  background: radial-gradient(circle at 10px 50%, var(--soft) 6px, transparent 6.6px);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1.5px var(--soft);
+  appearance: none;
+  cursor: pointer;
+}
+
+input[type='checkbox']:checked {
+  background: radial-gradient(circle at 24px 50%, var(--on-accent) 6px, transparent 6.6px)
+    var(--accent);
+  box-shadow: none;
+}
+
+button:disabled,
+input:disabled {
+  cursor: default;
 }
 
 :focus-visible {

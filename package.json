@@ -29,6 +29,16 @@
     "vite": "8.2.1"
   },
   "dependencies": {
-    "@fontsource/alegreya-sans": "5.3.1"
+    "@fontsource/barlow-semi-condensed": "5.3.1",
+    "@fontsource/gaegu": "5.3.1",
+    "@fontsource/gruppo": "5.3.1",
+    "@fontsource/monoton": "5.3.1",
+    "@fontsource/new-rocker": "5.3.1",
+    "@fontsource/press-start-2p": "5.3.1",
+    "@fontsource/rammetto-one": "5.3.1",
+    "@fontsource/saira-stencil-one": "5.3.1",
+    "@fontsource/sedgwick-ave-display": "5.3.1",
+    "@fontsource/shrikhand": "5.3.1",
+    "@fontsource/unbounded": "5.3.1"
   }
 }

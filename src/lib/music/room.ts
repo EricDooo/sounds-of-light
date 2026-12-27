@@ -1,7 +1,27 @@
-/** The space the instruments play in: an echo, the fog, and a limiter that keeps many notes at once from crackling. */
+type Walls = 'hall' | 'room'
+
+/** What a genre does to the sound of everything. */
+export interface Space {
+  walls: Walls
+  /** How loud the echo is when there is no fog. */
+  echo: number
+  /** Evens out how loud the genres are. */
+  volume: number
+  /** An echo that repeats in time with the music. */
+  delay?: { beats: number; feedback: number; level: number }
+  /** How far the music dips with every kick, from 0 to 1. */
+  pump?: number
+  /** The crackle of an old record. */
+  crackle?: number
+  /** Leaves out what is higher than this, as an old tape does. */
+  tone?: number
+}
+
+/** Where the instruments play: an echo, the fog, and a limiter that keeps many notes at once from crackling. */
 export interface Room {
   audio: BaseAudioContext
-  dry: GainNode
+  drums: GainNode
+  music: GainNode
   echo: GainNode
   /** A short recording of noise, for the drums. */
   hiss: AudioBuffer
@@ -9,11 +29,21 @@ export interface Room {
   master: GainNode
   /** From 0, clear, to 1, thick fog: far away, dull and full of echo. */
   setFog(fog: number): void
+  setSpace(space: Space, beatsPerMinute: number): void
+  /** Makes the music dip at a kick, if the genre does that. */
+  pump(when: number): void
 }
 
 const FULL_VOLUME = 1.3
-const ECHO_SECONDS = 3
 const LOUDEST_INPUT = 3
+const WALLS: Record<Walls, { seconds: number; softness: number }> = {
+  hall: { seconds: 3, softness: 0.35 },
+  room: { seconds: 0.9, softness: 0.55 },
+}
+const LONGEST_DELAY = 2 // seconds
+const CRACKLE_SECONDS = 4
+const PUMP_SECONDS = 0.24
+const OPEN = 20_000 // Hz: lets everything through
 
 export function buildRoom(audio: BaseAudioContext): Room {
   const limiter = audio.createDynamicsCompressor()
@@ -27,30 +57,91 @@ export function buildRoom(audio: BaseAudioContext): Room {
   shrink.gain.value = 1 / LOUDEST_INPUT
   limiter.connect(shrink).connect(ceiling).connect(audio.destination)
 
-  const muffle = audio.createBiquadFilter()
-  muffle.type = 'lowpass'
-  const master = audio.createGain()
-  master.gain.value = FULL_VOLUME
-  master.connect(muffle).connect(limiter)
+  const lowpass = (frequency: number) => {
+    const filter = audio.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = frequency
+    return filter
+  }
+  const gain = (level: number) => {
+    const node = audio.createGain()
+    node.gain.value = level
+    return node
+  }
 
-  const dry = audio.createGain()
+  const master = gain(FULL_VOLUME)
+  const evened = gain(1)
+  const tone = lowpass(OPEN)
+  const muffle = lowpass(OPEN)
+  master.connect(evened).connect(tone).connect(muffle).connect(limiter)
+
+  const dry = gain(1)
+  const drums = gain(1)
+  const music = gain(1)
+  const dip = gain(1)
+  drums.connect(dry)
+  music.connect(dip).connect(dry)
   dry.connect(master)
-  const echo = audio.createGain()
+
+  const echo = gain(0.55)
   const walls = audio.createConvolver()
-  walls.buffer = echoOf(audio)
   echo.connect(walls).connect(master)
 
-  const setFog = (fog: number) => {
-    const now = audio.currentTime
-    dry.gain.setTargetAtTime(1 - 0.72 * fog, now, 0.1)
-    echo.gain.setTargetAtTime(0.55 + 1.5 * fog, now, 0.1)
-    muffle.frequency.setTargetAtTime(20_000 * 0.05 ** fog, now, 0.1)
-  }
-  dry.gain.value = 1
-  echo.gain.value = 0.55
-  muffle.frequency.value = 20_000
+  const repeats = audio.createDelay(LONGEST_DELAY)
+  const worn = lowpass(2600) // each repeat is duller than the one before
+  const feedback = gain(0)
+  const delayed = gain(0)
+  music.connect(repeats)
+  repeats.connect(worn).connect(feedback).connect(repeats)
+  worn.connect(delayed).connect(master)
 
-  return { audio, dry, echo, hiss: noise(audio, 0.25), master, setFog }
+  const crackle = gain(0)
+  const record = audio.createBufferSource()
+  record.buffer = crackleOf(audio)
+  record.loop = true
+  record.connect(crackle).connect(master)
+  record.start()
+
+  const echoes = new Map<Walls, AudioBuffer>()
+  let space: Space = { walls: 'hall', echo: 0.55, volume: 1 }
+  let fog = 0
+  const glide = (param: AudioParam, value: number) =>
+    param.setTargetAtTime(value, audio.currentTime, 0.1)
+
+  function setFog(thickness: number) {
+    fog = thickness
+    glide(dry.gain, 1 - 0.72 * fog)
+    glide(echo.gain, space.echo + 1.5 * fog)
+    glide(muffle.frequency, OPEN * 0.05 ** fog)
+  }
+
+  function setSpace(next: Space, beatsPerMinute: number) {
+    if (next.walls !== space.walls || !walls.buffer) {
+      if (!echoes.has(next.walls)) echoes.set(next.walls, echoOf(audio, next.walls))
+      walls.buffer = echoes.get(next.walls)!
+    }
+    space = next
+    const { delay } = space
+    if (delay) {
+      const seconds = Math.min(LONGEST_DELAY, (delay.beats * 60) / beatsPerMinute)
+      glide(repeats.delayTime, seconds)
+    }
+    glide(feedback.gain, delay?.feedback ?? 0)
+    glide(delayed.gain, delay?.level ?? 0)
+    glide(crackle.gain, (space.crackle ?? 0) * 0.05)
+    glide(tone.frequency, space.tone ?? OPEN)
+    glide(evened.gain, space.volume)
+    setFog(fog)
+  }
+
+  function pump(when: number) {
+    if (!space.pump) return
+    dip.gain.setValueAtTime(1, when)
+    dip.gain.linearRampToValueAtTime(1 - space.pump, when + 0.012)
+    dip.gain.linearRampToValueAtTime(1, when + PUMP_SECONDS)
+  }
+
+  return { audio, drums, music, echo, hiss: noise(audio, 0.25), master, setFog, setSpace, pump }
 }
 
 export function fadeIn(room: Room) {
@@ -80,16 +171,30 @@ function softCeiling(): Float32Array<ArrayBuffer> {
   return curve
 }
 
-/** What a clap in a large hall would leave behind: soft noise that dies out. */
-function echoOf(audio: BaseAudioContext): AudioBuffer {
-  const buffer = noise(audio, ECHO_SECONDS, 2)
+/** What a clap between these walls would leave behind: soft noise that dies out. */
+function echoOf(audio: BaseAudioContext, walls: Walls): AudioBuffer {
+  const { seconds, softness } = WALLS[walls]
+  const buffer = noise(audio, seconds, 2)
   for (let channel = 0; channel < 2; channel++) {
     const samples = buffer.getChannelData(channel)
     let smooth = 0
     for (let i = 0; i < samples.length; i++) {
-      smooth += 0.35 * (samples[i]! - smooth)
+      smooth += softness * (samples[i]! - smooth)
       samples[i] = smooth * (1 - i / samples.length) ** 3
     }
+  }
+  return buffer
+}
+
+/** A quiet hiss with a tick now and then, where the needle meets dust. */
+function crackleOf(audio: BaseAudioContext): AudioBuffer {
+  const buffer = noise(audio, CRACKLE_SECONDS)
+  const samples = buffer.getChannelData(0)
+  for (let i = 0; i < samples.length; i++) samples[i]! *= 0.05
+  for (let tick = 0; tick < CRACKLE_SECONDS * 14; tick++) {
+    const at = Math.floor(Math.random() * (samples.length - 60))
+    const loud = Math.random() ** 3
+    for (let i = 0; i < 60; i++) samples[at + i]! += loud * (Math.random() * 2 - 1) * 0.9 ** i
   }
   return buffer
 }
