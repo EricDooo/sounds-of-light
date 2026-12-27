@@ -1,0 +1,3 @@
+[install]
+# Refuse package versions published less than 14 days ago, so a bad release has time to be caught.
+minimumReleaseAge = 1209600 # 14 days, in seconds

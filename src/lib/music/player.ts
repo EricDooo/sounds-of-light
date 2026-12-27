@@ -1,0 +1,83 @@
+import type { Note } from './composer.ts'
+import { strike } from './instruments.ts'
+import { LightClock, pageSeconds } from './light-clock.ts'
+import { buildRoom, fadeIn, fadeOut, type Room } from './room.ts'
+
+const CHECK_EVERY = 30 // milliseconds
+/** How far ahead notes are handed to the audio, in real seconds. Pages in the background are only woken once a second. */
+const AHEAD = 0.14
+const AHEAD_IN_BACKGROUND = 1.3
+const REST_AFTER = 1500 // milliseconds
+
+/** Plays the notes it is given, a moment ahead of time, so that a busy page can't make them late. */
+export class Player {
+  readonly clock: LightClock
+  private speed: number
+  private fog = 0
+  private room: Room | null = null
+  private timer: ReturnType<typeof setInterval> | null = null
+  /** Whether it should play. Starting the audio takes a moment, and someone may press Stop before it is ready. */
+  private isWanted = false
+  /** Up to where notes have been handed to the audio, in light seconds. */
+  private handedOver = 0
+
+  constructor(
+    private notesBetween: (from: number, to: number) => Note[],
+    speed: number,
+  ) {
+    this.speed = speed
+    this.clock = new LightClock(pageSeconds, speed)
+  }
+
+  /** Starts the song from the beginning. Has to be called from a click, or browsers keep the page silent. */
+  async play() {
+    this.isWanted = true
+    this.room ??= buildRoom(new AudioContext())
+    const audio = this.room.audio as AudioContext
+    await audio.resume()
+    if (!this.isWanted) return
+    this.room.setFog(this.fog)
+    fadeIn(this.room)
+
+    this.clock.restart(() => audio.currentTime, 0, 0.1)
+    this.handedOver = -1e-3 // so that a note at the very start is played
+    this.timer ??= setInterval(() => this.handOver(), CHECK_EVERY)
+  }
+
+  stop() {
+    this.isWanted = false
+    if (this.timer) clearInterval(this.timer)
+    this.timer = null
+    this.clock.restart(pageSeconds, this.clock.now())
+    if (this.room) fadeOut(this.room)
+    setTimeout(() => this.rest(), REST_AFTER)
+  }
+
+  /** Switches the audio off once it is silent, to save the battery. */
+  private rest() {
+    if (!this.isWanted) void (this.room?.audio as AudioContext | undefined)?.suspend()
+  }
+
+  setSpeed(speed: number) {
+    this.speed = speed
+    this.clock.setSpeed(speed)
+  }
+
+  setFog(fog: number) {
+    this.fog = fog
+    this.room?.setFog(fog)
+  }
+
+  private handOver() {
+    if (!this.room) return
+    const ahead = document.hidden ? AHEAD_IN_BACKGROUND : AHEAD
+    const until = this.clock.now() + ahead * this.speed
+    if (until <= this.handedOver) return
+
+    for (const note of this.notesBetween(this.handedOver, until)) {
+      const when = Math.max(this.room.audio.currentTime, this.clock.realTimeOf(note.time))
+      strike(this.room, note.instrument, { ...note, length: note.length / this.speed }, when)
+    }
+    this.handedOver = until
+  }
+}
