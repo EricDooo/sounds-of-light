@@ -1,7 +1,7 @@
 import type { Light } from '../lights/light.ts'
 import { flashesBetween, type Places, type Timing } from '../lights/pattern.ts'
 import { isDrum, type Drum } from './drums.ts'
-import type { Arrangement } from './genres.ts'
+import type { Arrangement } from './arrangement.ts'
 import { BEAT, bassNote, chordAt, nearestInChord, padNote, within, type Chord } from './harmony.ts'
 import { drumOf, isTune, type Instrument } from './instruments.ts'
 import type { Sound } from './sounds.ts'

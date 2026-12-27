@@ -2,11 +2,11 @@
   import { slide } from 'svelte/transition'
   import { asksAbout } from '../asking.svelte.ts'
   import { everyFrame } from '../every-frame.ts'
+  import { genreOf } from '../genres/index.ts'
   import type { Light } from '../lights/light.ts'
   import { sunsetAt } from '../lights/sunset.ts'
-  import { LOOKS } from '../looks.ts'
   import { colourOf } from '../map/colours.ts'
-  import { arrangementOf } from '../music/genres.ts'
+  import { arrangementOf } from '../music/arrangement.ts'
   import { instrumentsIn, nameOf, type Instrument } from '../music/instruments.ts'
   import { volumeOf } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
@@ -16,7 +16,7 @@
   let { light, studio }: { light: Light; studio: Studio } = $props()
 
   const song = $derived(studio.song)
-  const look = $derived(LOOKS[song.genre])
+  const look = $derived(genreOf(song.genre).look)
   const instruments = $derived(instrumentsIn(arrangementOf(song)))
   const instrument = $derived(studio.instrumentOf(light))
   const isMuted = $derived(song.muted.includes(light.id))

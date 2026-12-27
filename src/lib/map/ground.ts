@@ -46,7 +46,7 @@ function paintLand(context: CanvasRenderingContext2D, view: View, look: Look) {
   const land = landInView(shapes, view)
   const closeness = Math.min(1, Math.max(0.15, view.pixelsPerDegree / CLOSE))
   context.lineJoin = 'round'
-  for (const { width, colour } of view.pixelsPerDegree > FAR ? look.shallows : []) {
+  for (const [width, colour] of view.pixelsPerDegree > FAR ? look.shallows : []) {
     context.lineWidth = width * closeness
     context.strokeStyle = colour
     context.stroke(land)

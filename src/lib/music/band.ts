@@ -1,7 +1,7 @@
 import type { Note } from './composer.ts'
 import type { Drum } from './drums.ts'
-import type { Arrangement } from './genres.ts'
-import type { Part } from './track.ts'
+import type { Part } from '../genres/genre.ts'
+import type { Arrangement } from './arrangement.ts'
 import { BAR, chordAt, intervalOf, lowNote, middleNote, within, type Chord } from './harmony.ts'
 import { STEP, swung } from '../lights/pattern.ts'
 
@@ -38,22 +38,22 @@ export function bandNotes(band: Arrangement, loudness: number, from: number, to:
     .map((note) => ({ ...note, loudness: note.loudness * band.loudness * loudness }))
 }
 
-function drumsAt({ drums, fill }: Arrangement, step: number, time: number): Note[] {
+function drumsAt({ drums, fill, drumLoudness }: Arrangement, step: number, time: number): Note[] {
   const bar = Math.floor(step / STEPS_IN_BAR)
   const isFill = fill && bar % BARS_TO_FILL === BARS_TO_FILL - 1
   const lines = Object.entries(isFill ? { ...drums, ...fill } : drums) as [Drum, string][]
   return lines.flatMap(([drum, line]) => {
     const sign = signAt(line, step)
-    if (/[2-4]/.test(sign)) return roll(drum, time, Number(sign))
+    if (/[2-4]/.test(sign)) return roll(drum, time, Number(sign), drumLoudness)
     const hit = HITS[sign]
-    return hit ? [bandNote('Drums', drum, time, hit)] : []
+    return hit ? [bandNote('Drums', drum, time, hit * drumLoudness)] : []
   })
 }
 
 /** Several quick hits in the time of one, as only a machine can play them. */
-function roll(drum: Drum, time: number, count: number): Note[] {
+function roll(drum: Drum, time: number, count: number, loudest: number): Note[] {
   return Array.from({ length: count }, (_, i) => {
-    const loudness = HITS.x! * (ROLL_START + ((1 - ROLL_START) * i) / count)
+    const loudness = loudest * HITS.x! * (ROLL_START + ((1 - ROLL_START) * i) / count)
     const length = STEP / count
     return { ...bandNote('Drums', drum, time + i * length, loudness), length }
   })

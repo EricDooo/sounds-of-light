@@ -2,7 +2,7 @@
   import { asking, stopAsking } from '../asking.svelte.ts'
   import type { Light } from '../lights/light.ts'
   import { colourOf } from '../map/colours.ts'
-  import { arrangementOf } from '../music/genres.ts'
+  import { arrangementOf } from '../music/arrangement.ts'
   import { nameOf } from '../music/instruments.ts'
   import type { Studio } from '../studio.svelte.ts'
 

@@ -59,7 +59,7 @@ export function explain(text: string, { onTap = true } = {}): Attachment<HTMLEle
     const entries = Object.entries(listeners) as [string, EventListener][]
     for (const [name, listener] of entries) element.addEventListener(name, listener)
 
-    const control = element.matches('button') ? element : element.querySelector('input')
+    const control = element.matches('button') ? element : element.querySelector('input, select')
     control?.setAttribute('aria-description', text)
 
     return () => {

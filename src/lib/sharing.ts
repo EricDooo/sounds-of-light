@@ -1,6 +1,7 @@
 import type { Place } from './geography.ts'
 import { lightById, placeOf } from './lights/world.ts'
-import { firstTrack, isGenre, isTrack, type GenreId } from './music/genres.ts'
+import { isBeat, type BeatId } from './genres/beats.ts'
+import { firstTrack, isGenre, isTrack, type GenreId } from './genres/index.ts'
 import { isInstrument, type Instrument } from './music/instruments.ts'
 import {
   AIRPORTS,
@@ -35,6 +36,7 @@ export function writeSong(song: Song): string {
   write('tempo', String(song.beatsPerMinute))
   write('genre', song.genre)
   if (song.track !== firstTrack(song.genre)) write('track', song.track)
+  write('beat', song.beat)
   // Songs from before the backing track could be off have no `band` and have to keep theirs, so a 0 is written down.
   if (song.band !== USUAL_BAND) write('band', String(song.band))
   if (!song.inTime) write('loose', '1')
@@ -76,6 +78,7 @@ export function readSong(hash: string): Song | null {
     muted: knownLights(read('muted')),
     genre,
     track: isTrack(genre, read('track')) ? read('track') : firstTrack(genre),
+    beat: isBeat(read('beat')) ? (read('beat') as BeatId) : '',
     band: readNumber(read('band'), 0, 100) ?? USUAL_BAND,
     beatsPerMinute: readNumber(read('tempo'), TEMPO.slowest, TEMPO.fastest) ?? usual.beatsPerMinute,
     inTime: !read('loose'),

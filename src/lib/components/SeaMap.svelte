@@ -8,7 +8,7 @@
   import { paintGround } from '../map/ground.ts'
   import { LightPainter } from '../map/light-painter.ts'
   import { View } from '../map/view.ts'
-  import { LOOKS } from '../looks.ts'
+  import { genreOf } from '../genres/index.ts'
   import type { Studio } from '../studio.svelte.ts'
 
   let { studio, onfull }: { studio: Studio; onfull: () => void } = $props()
@@ -34,7 +34,7 @@
   let ground: HTMLCanvasElement
   let sky: HTMLCanvasElement
 
-  const look = $derived(LOOKS[studio.song.genre])
+  const look = $derived(genreOf(studio.song.genre).look)
   const view = new View()
   /** Once someone has moved the map, it stays where it is when the window changes size. */
   let hasMoved = false

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { explain } from '../explaining.svelte.ts'
-  import { arrangementOf, genreOf, hasBand } from '../music/genres.ts'
+  import { genreOf } from '../genres/index.ts'
+  import { arrangementOf, hasBand } from '../music/arrangement.ts'
   import { hasBackingTrack } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
 

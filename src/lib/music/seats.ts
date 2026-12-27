@@ -1,8 +1,8 @@
+import type { DrumLines, Part } from '../genres/genre.ts'
 import type { Light } from '../lights/light.ts'
 import type { Places } from '../lights/pattern.ts'
 import type { Drum } from './drums.ts'
 import { BAR } from './harmony.ts'
-import type { Track } from './track.ts'
 
 /**
  * Without a backing track nobody plays the drums. In genres that are nothing without them, a few of the lights do. Each
@@ -40,7 +40,7 @@ export const HIPHOP_SEATS: Seat[] = [
 ]
 
 /** The bass goes along with the kick. */
-export function hiphopPlaces({ kick, snare, clap, rim, hat, shaker }: Track['drums']) {
+export function hiphopPlaces({ kick, snare, clap, rim, hat, shaker }: DrumLines) {
   const backbeat = snare ?? clap ?? rim
   return placesIn({
     kick,
@@ -54,12 +54,19 @@ export function hiphopPlaces({ kick, snare, clap, rim, hat, shaker }: Track['dru
 // All other genres
 
 const FEWEST = [3, 3, 5, 6, 8, 10]
+/** Whoever chose a beat wants to hear it, even from a single light. */
+const FEWEST_IF_CHOSEN = [1, 2, 4, 6, 8, 10]
 const BASS_SEAT = 4
 /** A light flashes about this often in a bar, so a drum that is hit more often is shared by two. */
 const HITS_OF_ONE = 2
 
+interface Band {
+  drums: DrumLines
+  parts: Part[]
+}
+
 /** Every drum is hit where the track has it, and the bass plays when the bass of the track does. */
-export function trackPlaces({ drums, parts }: Pick<Track, 'drums' | 'parts'>) {
+export function trackPlaces({ drums, parts }: Band) {
   return placesIn({ ...drums, bass: parts.find(({ plays }) => plays === 'bass')?.line })
 }
 
@@ -67,7 +74,7 @@ export function trackPlaces({ drums, parts }: Pick<Track, 'drums' | 'parts'>) {
  * The lights share the drums of the track: the first two drums come first, then the others. Two lights on the same drum
  * take turns, so that together they play all of it.
  */
-export function trackSeats(track: Pick<Track, 'drums' | 'parts'>): Seat[] {
+export function trackSeats(track: Band, isChosen: boolean): Seat[] {
   const places = trackPlaces(track)
   const isLoud = (drum: Drum) => /[Xx]/.test(track.drums[drum]!)
   const names = (Object.keys(track.drums) as Drum[]).filter((drum) => drum !== 'crash')
@@ -90,7 +97,7 @@ export function trackSeats(track: Pick<Track, 'drums' | 'parts'>): Seat[] {
     return { instrument, places: mine, suits: (light) => suitsDrum(light, mine) }
   })
   if (places.bass) seats.splice(BASS_SEAT, 0, { instrument: 'bass', suits: suitsBass })
-  return seats.map((seat, i) => ({ ...seat, fewest: FEWEST[i]! }))
+  return seats.map((seat, i) => ({ ...seat, fewest: (isChosen ? FEWEST_IF_CHOSEN : FEWEST)[i]! }))
 }
 
 /** Too few flashes leave holes in the beat. Too many only waste a quick light that could play something faster. */

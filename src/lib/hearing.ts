@@ -5,9 +5,18 @@ import { lightById, lightsAround } from './lights/world.ts'
 import { bandNotes } from './music/band.ts'
 import { beatKeepers } from './music/beat-keepers.ts'
 import { lightNotes, type Note, type Voice } from './music/composer.ts'
-import { arrangementOf } from './music/genres.ts'
+import { arrangementOf } from './music/arrangement.ts'
 import { BAR } from './music/harmony.ts'
-import { AIRPORTS, asPlayed, instrumentOf, LIGHTS, picksOf, volumeOf, type Song } from './song.ts'
+import {
+  AIRPORTS,
+  asPlayed,
+  hasBackingTrack,
+  instrumentOf,
+  LIGHTS,
+  picksOf,
+  volumeOf,
+  type Song,
+} from './song.ts'
 
 const SONG_LENGTH = 32 * BAR
 /** How long it takes until every light is on, when they come on at sunset. */
@@ -55,7 +64,7 @@ export function notesBetween(song: Song, entrances: Entrances, from: number, to:
   const { band, inTime } = asPlayed(song)
   return [
     ...lightNotes(heard, arrangement, inTime, from, to),
-    ...(band ? bandNotes(arrangement, band / 100, from, to) : []),
+    ...(hasBackingTrack(song) ? bandNotes(arrangement, band / 100, from, to) : []),
   ]
 }
 

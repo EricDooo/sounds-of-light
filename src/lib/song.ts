@@ -1,7 +1,9 @@
 import type { Bounds, Place } from './geography.ts'
 import type { Light } from './lights/light.ts'
 import { lightById, lightsIn, placeOf } from './lights/world.ts'
-import { arrangementOf, firstTrack, genreOf, hasBand, type GenreId } from './music/genres.ts'
+import type { BeatId } from './genres/beats.ts'
+import { firstTrack, genreOf, type GenreId } from './genres/index.ts'
+import { arrangementOf, hasBand } from './music/arrangement.ts'
 import type { Instrument } from './music/instruments.ts'
 import { DESTINATIONS, viewOf, type DestinationId } from './places.ts'
 
@@ -27,6 +29,8 @@ export interface Song {
   genre: GenreId
   /** The backing track, one of those of the genre. */
   track: string
+  /** The beat that someone chose instead of the one of the backing track. Empty for the usual one. */
+  beat: BeatId | ''
   beatsPerMinute: number
   /** How loud the band is, from 0 to 100. At 0 the backing track is off, as in every new song. */
   band: number
@@ -79,6 +83,7 @@ export function starterSong(destination: DestinationId = 'scotland'): Song {
     muted: [],
     genre: STARTER_GENRE,
     track,
+    beat: '',
     beatsPerMinute: genreOf(STARTER_GENRE).tracks[track]!.beatsPerMinute,
     band: 0,
     inTime: true,

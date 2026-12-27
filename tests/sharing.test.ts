@@ -19,6 +19,7 @@ const FULL_SONG: Song = {
   beatsPerMinute: 125,
   genre: 'metal',
   track: 'doom',
+  beat: 'bossanova',
   band: 40,
   inTime: false,
   realTime: true,
@@ -55,6 +56,15 @@ describe('links', () => {
     expect(track('genre=metal')).toBe('thrash')
     expect(track('mood=dark')).toBe('lights')
     expect(writeSong(starterSong())).not.toContain('track=')
+  })
+
+  test('a beat is only in the link if someone chose one', () => {
+    expect(writeSong(starterSong())).not.toContain('beat=')
+    const beat = (rest: string) => readSong(`#play=listen&genre=metal${rest}`)!.beat
+    expect(beat('')).toBe('')
+    expect(beat('&beat=samba')).toBe('samba')
+    expect(beat('&beat=toString')).toBe('')
+    expect(beat('&beat=nonsense')).toBe('')
   })
 
   test('new songs have no backing track, but links from before it could be off keep theirs', () => {

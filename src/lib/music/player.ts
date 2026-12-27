@@ -1,5 +1,5 @@
 import type { Note } from './composer.ts'
-import type { Arrangement } from './genres.ts'
+import type { Arrangement } from './arrangement.ts'
 import { LightClock, pageSeconds, speedOf } from './light-clock.ts'
 import { buildRoom, fadeIn, fadeOut, type Room } from './room.ts'
 import { strike } from './strike.ts'

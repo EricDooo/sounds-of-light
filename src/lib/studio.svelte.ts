@@ -1,3 +1,4 @@
+import { firstTrack, type GenreId } from './genres/index.ts'
 import { contains, simplifyRoute, type Bounds, type Place } from './geography.ts'
 import {
   boatAt,
@@ -12,7 +13,7 @@ import type { Timing } from './lights/pattern.ts'
 import { allLights, lightsIn, placeOf } from './lights/world.ts'
 import { timingOf, type Voice } from './music/composer.ts'
 import { beatKeepers } from './music/beat-keepers.ts'
-import { arrangementOf, firstTrack, type GenreId } from './music/genres.ts'
+import { arrangementOf } from './music/arrangement.ts'
 import { BEAT } from './music/harmony.ts'
 import type { Instrument } from './music/instruments.ts'
 import { midiFile } from './music/midi.ts'
@@ -166,6 +167,13 @@ export class Studio {
     this.song.track = track
     this.song.realTime = false
     this.setTempo(arrangementOf(this.song).beatsPerMinute)
+  }
+
+  /** An empty one is the usual beat. Whoever chooses another one wants to hear it, so the lights move onto it. */
+  setBeat(beat: Song['beat']) {
+    this.song.beat = beat
+    this.song.inTime ||= beat !== ''
+    this.setStyle()
   }
 
   setFog(fog: number) {

@@ -8,6 +8,7 @@ Lives at https://ericdoo.com/soundsoflight/. Made with SvelteKit and TypeScript.
 
 - **Eighteen genres:** hip hop, lo-fi, funk, house, drum & bass, synthwave, dub, metal, chiptune, jazz, rock, Latin, dubstep, R&B, country, classical, sea shanty and ambient. Each has its own look, and ten instruments and nine drums for the lights
 - **180 backing tracks:** ten for each genre, such as boom bap, trap and drill for hip hop. Each has its own drums, bass, chords and tempo, and the lights follow its chords. New songs start with the backing track off, so that only the lights play
+- **54 beats:** from boom bap and techno to samba, one drop and a waltz. Any of them can be put under any genre, with or without a backing track
 - **Real time:** every light at its true speed, with nothing moved onto the beat and no backing track
 - **Listen in:** drag a ring along the coast, from 2 to 140 km around, and hear the lights inside it
 - **Choose:** pick lights on the map or by name, from any coasts you like, and give each one an instrument and a volume
@@ -38,19 +39,37 @@ It needs three repository secrets: `DEPLOY_SSH_KEY`, `DEPLOY_HOST` and `DEPLOY_U
 
 Everything runs in the browser. SvelteKit makes one plain page at build time.
 
-1. **Lights** (`src/lib/lights/`): the page downloads the lights and the land once, as two files, and `world.ts` finds the lights in or around a place. Charts write a light as "Fl(2) 10s", two flashes every ten seconds. `chart.ts` turns that into flashes, and `light.ts` picks the pitch and the instrument that suit the light. Its colour, its reach, the number of flashes, how often they come and whether it stays on all count. In genres that live from their drums, a few lights keep the beat instead while no backing track is on (`beat.ts`): they share the drums of the track, their flashes move to where it has them, and every pattern is made to fit into a loop.
+1. **Lights** (`src/lib/lights/`): the page downloads the lights and the land once, as two files, and `world.ts` finds the lights in or around a place. Charts write a light as "Fl(2) 10s", two flashes every ten seconds. `chart.ts` turns that into flashes, and `light.ts` picks the pitch and the instrument that suit the light. Its colour, its reach, the number of flashes, how often they come and whether it stays on all count. In genres that live from their drums, a few lights keep the beat instead while no backing track is on, and in all genres if someone chose a beat (`seats.ts`): they share the drums of the beat, their flashes move to where it has them, and every pattern is made to fit into a loop.
 2. **Hearing** (`src/lib/hearing.ts`): which lights can be heard at a moment of the song, and how loud each one is.
-3. **Music** (`src/lib/music/`): `composer.ts` turns flashes into notes that fit the chord of the moment (`harmony.ts`). The same song always gives the same notes, so the player and the MIDI file match. `genres.ts` has what the lights of a genre sound like, and `tracks/` has its backing tracks. `band.ts` turns the lines of a track into the notes of the band. `player.ts` hands the notes to `strike.ts`, which plays them with the instruments (`sounds.ts`) and drums (`drums.ts`). These are made from plain tones and noise, without recordings. `room.ts` is the echo and everything else that happens to the sound as a whole. `crowd.ts` keeps a hundred lights from asking too much of the browser: at most 64 of their notes ring at once, and the one nearest to its end makes room for the next.
+3. **Music** (`src/lib/music/`): `composer.ts` turns flashes into notes that fit the chord of the moment (`harmony.ts`). The same song always gives the same notes, so the player and the MIDI file match. `arrangement.ts` puts a genre, a backing track and a beat together. `band.ts` turns the lines of a track into the notes of the band. `player.ts` hands the notes to `strike.ts`, which plays them with the instruments (`sounds.ts`) and drums (`drums.ts`). These are made from plain tones and noise, without recordings. `room.ts` is the echo and everything else that happens to the sound as a whole. `crowd.ts` keeps a hundred lights from asking too much of the browser: at most 64 of their notes ring at once, and the one nearest to its end makes room for the next.
 4. **Map** (`src/lib/map/`): the sea and the land are painted when the map moves, and the lights in every frame. To stay fast, `land-painter.ts` leaves out land beside the window and details too small to see, and the map shows at most 800 lights at once, the strongest first.
-5. **Looks** (`src/lib/looks.ts`): the colours, the lettering and the pattern on the land for each genre, for the page and the map alike. The lights keep their real colours.
+5. **Genres** (`src/lib/genres/`): one file for each, with everything about it: its look on the page and the map, what its lights sound like and its backing tracks. `beats.ts` has the beats that they share, and `genre.ts` explains every setting. The lights keep their real colours.
 6. **Places** (`src/lib/places.ts`): the coasts in the "Go to" menu, each with a view, a spot for the ring and a boat trip.
 
 A song is one plain object (`song.ts`). `studio.svelte.ts` holds the one on the page and everything that can be done with it. The page is `src/routes/+page.svelte` and its parts are in `src/lib/components/`.
 
 - **Light seconds:** patterns are kept in the seconds of the real light. Music runs faster than that: at 90 beats a minute, three times as fast.
-- **A new backing track** needs an entry in the file of its genre in `src/lib/music/tracks/`, and a button for it appears by itself. The tests check that its lines are complete.
-- **A new genre** needs an entry in `genres.ts`, one in `looks.ts` and a file in `tracks/`.
-- **Shared links** hold the song after the `#`, which browsers don't send to the server. `sharing.ts` writes and reads them. Saved songs are links too, so old links have to keep working, and the names of tracks in the code can't change. The first version had moods instead of genres, and two of them live on as hidden genres.
+- **A new backing track** needs an entry in the file of its genre, and a button for it appears by itself. It takes one of the shared beats, or drums of its own, and each player is one line. A line has a sign for each sixteenth note, which `band.ts` explains, and the tests check that it is complete:
+
+  ```ts
+  boombap: {
+    name: 'Boom bap',
+    about: 'Hard drums and chopped keys from an old record, as in the nineties.',
+    beatsPerMinute: 90,
+    chords: 'Dm7 Bbmaj7 Gm7 A7',
+    chordBars: 1,
+    beat: 'boombap',
+    parts: [
+      bass('Bass', 'sub', 0.95, 'r-----.r--r---5- r--r--.r--r-5-7-'),
+      chords('Keys', 'choppedKeys', 0.55, 'X--x--..X-..x-..'),
+    ],
+    levels: { band: 0.93, all: 0.89 },
+  },
+  ```
+
+- **A new beat** needs an entry in `beats.ts`, and is then in the menu.
+- **A new genre** needs a file of its own and a line in `index.ts`. The easiest way is to copy one that is close to it.
+- **Shared links** hold the song after the `#`, which browsers don't send to the server. `sharing.ts` writes and reads them. Saved songs are links too, so old links have to keep working, and the names of tracks and beats in the code can't change. The first version had moods instead of genres, and two of them live on as hidden genres.
 
 ## Data
 

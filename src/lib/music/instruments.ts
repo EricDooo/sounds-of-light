@@ -1,5 +1,23 @@
 import { drumNames, type Drum } from './drums.ts'
-import { TUNES, type Arrangement, type Tune } from './genres.ts'
+import type { Arrangement } from './arrangement.ts'
+
+/**
+ * The tunes that a light can play. Every genre has its own sound for each of these, so a link works in all of them.
+ * Links hold these words, so they have to stay the same.
+ */
+export const TUNES = [
+  'bell',
+  'pluck',
+  'marimba',
+  'pad',
+  'bass',
+  'lead',
+  'strum',
+  'chime',
+  'choir',
+  'keys',
+] as const
+export type Tune = (typeof TUNES)[number]
 
 /** What can be chosen for a light. Links hold these words, so they have to stay the same. */
 export type Instrument = Tune | Drum | 'kit'

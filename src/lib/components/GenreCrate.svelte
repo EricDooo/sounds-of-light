@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { LOOKS, styleOf } from '../looks.ts'
-  import { GENRE_IDS, genreOf } from '../music/genres.ts'
+  import { GENRE_IDS, genreOf } from '../genres/index.ts'
+  import { styleOf } from '../looks.ts'
   import type { Studio } from '../studio.svelte.ts'
 
   let { studio }: { studio: Studio } = $props()
@@ -20,7 +20,7 @@
 <fieldset bind:this={crate} bind:clientWidth={width}>
   <legend>Genre</legend>
   {#each GENRE_IDS as id (id)}
-    <label class={LOOKS[id].texture} style={styleOf(LOOKS[id])}>
+    <label class={genreOf(id).look.texture} style={styleOf(genreOf(id).look)}>
       <input
         type="radio"
         name="genre"

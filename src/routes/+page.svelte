@@ -11,8 +11,9 @@
   import SeaMap from '#lib/components/SeaMap.svelte'
   import SongShelf from '#lib/components/SongShelf.svelte'
   import TrackPicker from '#lib/components/TrackPicker.svelte'
+  import { genreOf } from '#lib/genres/index.ts'
   import { downloadWorld, WORLD_FILES } from '#lib/lights/download.ts'
-  import { LOOKS, styleOf } from '#lib/looks.ts'
+  import { styleOf } from '#lib/looks.ts'
   import { DESTINATIONS, isDestination, WHOLE_WORLD } from '#lib/places.ts'
   import { latestSong, rememberLatest } from '#lib/saved-songs.ts'
   import { readSong, writeSong } from '#lib/sharing.ts'
@@ -29,7 +30,7 @@
   const REMEMBER_AFTER = 400 // milliseconds
 
   const studio = new Studio()
-  const look = $derived(LOOKS[studio.song.genre])
+  const look = $derived(genreOf(studio.song.genre).look)
   let map: SeaMap
   let hasFailed = $state(false)
   let triedToOverfill = $state(false)
