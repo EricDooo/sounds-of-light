@@ -67,6 +67,8 @@ export const SOUNDS = {
   // Strings and guitars
 
   cleanGuitar: plucked({ rings: 1.6, brightness: 0.35, level: 0.55 }),
+  twang: plucked({ rings: 1.2, brightness: 0.9, level: 1.3, focus: 1700 }),
+  acousticGuitar: plucked({ rings: 1.4, brightness: 0.62, level: 0.62 }),
   nylonGuitar: plucked({ rings: 1.3, brightness: 0.22, level: 0.58 }),
   uprightBass: plucked({ rings: 0.9, brightness: 0.12, level: 0.62, body: 0.35 }),
   slapBass: plucked({ rings: 0.7, brightness: 0.75, level: 0.63, body: 0.4 }),
@@ -103,6 +105,7 @@ export const SOUNDS = {
   harp: plucked({ rings: 1.9, brightness: 0.4, level: 0.6 }),
   sitar: plucked({ rings: 1.8, brightness: 0.98, level: 0.5, focus: 1500, wobble: 5 }),
   banjo: plucked({ rings: 0.45, brightness: 0.98, level: 1.875, focus: 2100 }),
+  mandolin: plucked({ rings: 0.4, brightness: 0.92, level: 1.3, focus: 2600 }),
   harpsichord: plucked({ rings: 1.1, brightness: 0.98, level: 0.88 }),
   pizzicato: plucked({ rings: 0.28, brightness: 0.3, level: 0.8, body: 0.25 }),
 
@@ -318,6 +321,34 @@ export const SOUNDS = {
     tone(hit, 'sine', frequency, held + 0.06, level(hit, 1.3))
     hold(hit, 0.098, held, 0.008, 0.05)
   },
+  /** The same trick, but with a vowel in it: two hollows of a mouth that opens and closes. */
+  growlBass(hit) {
+    const { frequency, length } = hit
+    const held = Math.max(0.12, length)
+    const output = driven(hit, 3)
+    const turns = Math.max(1, Math.round(held / 0.14)) / held
+    for (const [hollow, width, loud] of [
+      [520, 330, 1.5],
+      [1500, 800, 1],
+    ] as const) {
+      const mouth = filter(hit, 'bandpass', hollow, level(hit, loud, output))
+      mouth.Q.value = 3
+      wobbled(hit, turns, held, width, mouth.frequency)
+      tone(hit, 'sawtooth', frequency, held + 0.06, mouth, hollow > 1000 ? 12 : -12)
+    }
+    tone(hit, 'sine', frequency, held + 0.06, level(hit, 0.9, output))
+    hold(hit, 0.17, held, 0.006, 0.05)
+  },
+  /** The bass machine of acid house: its filter rings loudly while it closes. */
+  acidBass(hit) {
+    const { frequency, when, length } = hit
+    const held = Math.max(0.1, length)
+    const lid = filter(hit, 'lowpass', Math.min(5200, frequency * 26), driven(hit, 2.6))
+    lid.Q.value = 15
+    lid.frequency.exponentialRampToValueAtTime(frequency * 3, when + 0.2)
+    tone(hit, 'sawtooth', frequency, held + 0.06, level(hit, 0.5, lid))
+    hold(hit, 0.17, held, 0.004, 0.05)
+  },
 
   // Hip hop
 
@@ -433,6 +464,13 @@ export const SOUNDS = {
       wave.frequency.setValueAtTime(hit.frequency * (turn % 2 ? 2 : 1), hit.when + turn * 0.035)
     }
     ringOut(hit, 0.22, 0.34)
+  },
+  /** Falls onto its note from high above, like the shots in an old game. */
+  zap(hit) {
+    const { frequency, when } = hit
+    const wave = tone(hit, pulseWave(hit.room, 0.25), frequency * 4, 0.3)
+    wave.frequency.exponentialRampToValueAtTime(frequency, when + 0.07)
+    ringOut(hit, 0.32, 0.28)
   },
   triangle(hit) {
     tone(hit, 'triangle', hit.frequency, 0.3)

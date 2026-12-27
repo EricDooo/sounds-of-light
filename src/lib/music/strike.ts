@@ -19,6 +19,8 @@ const ECHO: Partial<Record<Sound | Drum, number>> = {
   powerChord: 0.35,
   crunchGuitar: 0.3,
   wobbleBass: 0.05,
+  growlBass: 0.05,
+  acidBass: 0.12,
   boom: 0.03,
   slidingBoom: 0.03,
   choppedKeys: 0.25,

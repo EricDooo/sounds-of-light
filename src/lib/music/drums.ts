@@ -29,21 +29,32 @@ export const KITS = {
   /** From an old record: round and without much treble. */
   dusty: {
     ...SOFT,
-    kick: kick({ from: 120, to: 50, drop: 0.09, ring: 0.3, level: 0.8 }),
-    snare: snare({ tone: 200, body: 0.55, bright: 1900, ring: 0.2, level: 0.5 }),
+    kick: kick({ from: 140, to: 52, drop: 0.07, ring: 0.36, level: 0.72, click: 0.2, drive: 1.8 }),
+    snare: crack({ skins: [180, 262], wires: 1100, bright: 2200, ring: 0.2, level: 0.42 }),
     hat: noise('bandpass', 7200, 0.05, 0.45),
   },
   break: {
     ...SOFT,
-    kick: kick({ from: 170, to: 56, drop: 0.07, ring: 0.22, level: 0.75, click: 0.3 }),
-    snare: snare({ tone: 230, body: 0.6, bright: 2600, ring: 0.17, level: 0.55 }),
-    hat: noise('highpass', 7200, 0.045, 0.3),
+    kick: kick({ from: 180, to: 58, drop: 0.05, ring: 0.28, level: 0.74, click: 0.5, drive: 2.1 }),
+    snare: crack({ skins: [215, 330], wires: 1800, bright: 3800, ring: 0.18, level: 0.55 }),
+    hat: noise('highpass', 7800, 0.045, 0.32),
+    open: noise('highpass', 7000, 0.26, 0.18),
   },
   club: {
     ...SOFT,
-    kick: kick({ from: 190, to: 48, drop: 0.08, ring: 0.36, level: 0.9, click: 0.2 }),
-    clap: noise('bandpass', 1500, 0.2, 1.6),
-    open: noise('highpass', 7800, 0.16, 0.22),
+    kick: kick({
+      from: 230,
+      to: 49,
+      drop: 0.065,
+      ring: 0.44,
+      level: 0.84,
+      click: 0.45,
+      drive: 2.5,
+    }),
+    snare: crack({ skins: [190, 300], wires: 1900, bright: 4200, ring: 0.18, level: 0.5 }),
+    clap: claps(1300, 0.2, 1.7),
+    hat: noise('highpass', 9000, 0.04, 0.32),
+    open: noise('highpass', 7800, 0.2, 0.24),
   },
   /** Drums from old records, cut out with a sampler and turned up. The crash is a record that is scratched. */
   sampler: {
@@ -67,18 +78,18 @@ export const KITS = {
   },
   gated: {
     ...SOFT,
-    kick: kick({ from: 160, to: 46, drop: 0.09, ring: 0.34, level: 0.8, click: 0.25 }),
+    kick: kick({ from: 170, to: 48, drop: 0.08, ring: 0.38, level: 0.78, click: 0.3, drive: 2 }),
     snare: gatedSnare,
   },
   roots: {
     ...SOFT,
-    kick: kick({ from: 100, to: 42, drop: 0.1, ring: 0.42, level: 0.9 }),
-    snare: snare({ tone: 260, body: 0.7, bright: 2200, ring: 0.14, level: 0.42 }),
+    kick: kick({ from: 112, to: 46, drop: 0.08, ring: 0.42, level: 1, drive: 1.6 }),
+    snare: crack({ skins: [262, 395], wires: 2000, bright: 3600, ring: 0.14, level: 0.55 }),
   },
   heavy: {
     ...SOFT,
-    kick: kick({ from: 210, to: 58, drop: 0.045, ring: 0.14, level: 0.9, click: 0.8 }),
-    snare: snare({ tone: 190, body: 0.75, bright: 2000, ring: 0.24, level: 0.62 }),
+    kick: kick({ from: 220, to: 60, drop: 0.035, ring: 0.17, level: 0.8, click: 1, drive: 3.2 }),
+    snare: crack({ skins: [190, 300], wires: 1200, bright: 3000, ring: 0.27, level: 0.62 }),
     hat: noise('highpass', 5200, 0.32, 0.13),
   },
   chip: {
@@ -93,6 +104,7 @@ export const KITS = {
   /** Jazz drums, played with brushes. The hat is a large cymbal. */
   brushes: {
     ...SOFT,
+    rim: noise('highpass', 6200, 0.07, 0.2),
     kick: kick({ from: 110, to: 48, drop: 0.08, ring: 0.22, level: 0.5 }),
     snare: noise('bandpass', 3600, 0.2, 0.5),
     hat(hit) {
@@ -103,37 +115,37 @@ export const KITS = {
   },
   rock: {
     ...SOFT,
-    kick: kick({ from: 170, to: 50, drop: 0.07, ring: 0.26, level: 0.85, click: 0.45 }),
-    snare: snare({ tone: 185, body: 0.7, bright: 2300, ring: 0.26, level: 0.58 }),
+    kick: kick({ from: 175, to: 54, drop: 0.055, ring: 0.32, level: 0.78, click: 0.6, drive: 2.3 }),
+    snare: crack({ skins: [188, 290], wires: 1300, bright: 2900, ring: 0.28, level: 0.56 }),
     hat: noise('highpass', 6500, 0.06, 0.27),
     open: noise('highpass', 5800, 0.34, 0.16),
   },
   /** The rim is a pair of claves, the tom a conga, the open hat a cowbell and the snare a timbale. */
   latin: {
     ...SOFT,
-    kick: kick({ from: 140, to: 50, drop: 0.08, ring: 0.28, level: 0.75 }),
-    snare: snare({ tone: 400, body: 0.9, bright: 4200, ring: 0.16, level: 0.38 }),
-    rim: ping([2450], 0.08, 0.3),
+    kick: kick({ from: 140, to: 52, drop: 0.07, ring: 0.32, level: 0.95, drive: 1.6 }),
+    snare: snare({ tone: 400, body: 0.9, bright: 4200, ring: 0.16, level: 0.6 }),
+    rim: ping([2450], 0.08, 0.42),
     tom(hit) {
       tone(hit, 'sine', 370, 0.22).frequency.exponentialRampToValueAtTime(290, hit.when + 0.05)
       hiss(hit, filter(hit, 'bandpass', 1500, fading(hit, 0.35, 0.03)), 0.04)
-      ringOut(hit, 0.48, 0.22)
+      ringOut(hit, 0.78, 0.22)
     },
-    hat: noise('bandpass', 5200, 0.07, 0.6),
-    open: ping([560, 845], 0.22, 0.17),
+    hat: noise('bandpass', 5200, 0.07, 0.9),
+    open: ping([560, 845], 0.22, 0.26),
   },
   /** Very large and slow. */
   giant: {
     ...SOFT,
-    kick: kick({ from: 190, to: 44, drop: 0.07, ring: 0.42, level: 1, click: 0.5 }),
-    snare: snare({ tone: 200, body: 0.9, bright: 1700, ring: 0.34, level: 0.75 }),
-    clap: noise('bandpass', 1500, 0.26, 1.6),
+    kick: kick({ from: 220, to: 46, drop: 0.06, ring: 0.48, level: 0.9, click: 0.6, drive: 3 }),
+    snare: crack({ skins: [200, 310], wires: 1400, bright: 2600, ring: 0.36, level: 0.7 }),
+    clap: claps(1400, 0.28, 1.9),
   },
   /** The clap is a snap of the fingers. */
   silk: {
     ...SOFT,
-    kick: kick({ from: 130, to: 46, drop: 0.1, ring: 0.4, level: 0.85 }),
-    snare: snare({ tone: 210, body: 0.5, bright: 3000, ring: 0.16, level: 0.44 }),
+    kick: kick({ from: 150, to: 47, drop: 0.075, ring: 0.44, level: 0.8, click: 0.2, drive: 2 }),
+    snare: crack({ skins: [205, 310], wires: 1900, bright: 4000, ring: 0.17, level: 0.42 }),
     clap: noise('bandpass', 2300, 0.07, 1.7),
   },
   /** A snare that rattles along like a train. */
@@ -183,7 +195,7 @@ const USUAL_NAMES: Record<Drum, string> = {
 
 /** What is hit instead in some kits. */
 const OTHER_NAMES: Partial<Record<Kit, Partial<Record<Drum, string>>>> = {
-  brushes: { snare: 'Brushes', hat: 'Cymbal' },
+  brushes: { snare: 'Brushes', hat: 'Cymbal', rim: 'Foot hi-hat' },
   latin: { snare: 'Timbale', rim: 'Claves', tom: 'Conga', hat: 'Scraper', open: 'Cowbell' },
   silk: { clap: 'Finger snap' },
   orchestra: { kick: 'Low kettledrum', tom: 'High kettledrum', hat: 'Triangle' },

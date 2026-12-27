@@ -73,12 +73,13 @@ export class Studio {
 
   /** What a light plays right now. */
   instrumentOf(light: Light): Instrument {
-    return this.keepers.get(light.id) ?? instrumentOf(this.song, light)
+    return this.keepers.get(light.id)?.instrument ?? instrumentOf(this.song, light)
   }
 
   /** How its flashes are moved onto the beat, for the map and the list to flash when the notes play. */
   timingOf(light: Light): Timing {
-    return timingOf(arrangementOf(this.song), asPlayed(this.song).inTime, this.instrumentOf(light))
+    const part = this.keepers.get(light.id) ?? { instrument: instrumentOf(this.song, light) }
+    return timingOf(arrangementOf(this.song), asPlayed(this.song).inTime, part)
   }
 
   /** What can be heard right now. Also keeps the list beside the map up to date. */

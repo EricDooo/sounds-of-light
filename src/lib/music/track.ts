@@ -33,6 +33,7 @@ export interface Track {
   volume: number
   /** Only if they are different from the rest of the genre. */
   swing?: number
+  triplets?: boolean
   kit?: Kit
   space?: Partial<Omit<Space, 'volume'>>
 }

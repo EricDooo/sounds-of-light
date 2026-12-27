@@ -1,9 +1,11 @@
 import type { Places, Timing } from '../lights/pattern.ts'
+import type { Song } from '../song.ts'
+import { HIPHOP_SEATS, hiphopPlaces, trackPlaces, trackSeats, type Seat } from './beat.ts'
 import type { Drum, Kit } from './drums.ts'
-import { chordsNamed, type Chord } from './harmony.ts'
+import { chordsNamed, scaleOf, type Chord } from './harmony.ts'
 import type { Space } from './room.ts'
 import type { Sound } from './sounds.ts'
-import type { Part, Track, Tracks } from './track.ts'
+import type { Part, Tracks } from './track.ts'
 import { AMBIENT, DARK, DREAMY } from './tracks/ambient.ts'
 import { CHIPTUNE } from './tracks/chiptune.ts'
 import { CLASSICAL } from './tracks/classical.ts'
@@ -48,6 +50,13 @@ interface Player {
   range?: [number, number]
 }
 
+/** How loud the lights with a drum are, and the ones with a tune. Both were found by measuring. */
+interface Balance {
+  drums: number
+  bass?: number
+  tunes: number
+}
+
 /** What the lights sound like, where they play, and the backing tracks that go with them. */
 interface Genre {
   name: string
@@ -55,6 +64,8 @@ interface Genre {
   lights: Record<Tune, Player>
   kit: Kit
   space: Omit<Space, 'volume'>
+  /** For genres that live from their drums: without a backing track, a few lights keep the beat. */
+  beat?: Balance
   tracks: Tracks
 }
 
@@ -62,15 +73,22 @@ interface Genre {
 export interface Arrangement {
   beatsPerMinute: number
   chords: Chord[]
+  /** The notes that fit all of them. */
+  scale: number[]
   chordBars: number
   timing: Omit<Timing, 'inTime'>
   lights: Record<Tune, Player>
   kit: Kit
   drums: Partial<Record<Drum, string>>
-  /** Where lights that play a drum or the bass can be, if the genre loops. */
+  /** For the lights that keep the beat. There are none while a backing track does. */
+  seats: Seat[]
+  balance: Balance
+  /** Where lights that play a drum or the bass can be, if the patterns are loops. */
   places: Partial<Record<Drum | 'bass', Places>>
   fill?: Partial<Record<Drum, string>>
   parts: Part[]
+  /** Whether its tunes stay within one octave. */
+  isFolded: boolean
   /** How loud the band is next to the lights. */
   loudness: number
   space: Space
@@ -100,7 +118,7 @@ const LONELY: Genre = {
 export const GENRES = {
   hiphop: {
     name: 'Hip hop',
-    timing: { grid: 1, shift: 0, swing: 0.3, loops: true },
+    timing: { grid: 1, shift: 0, swing: 0.3 },
     lights: {
       bell: { name: 'Electric piano', sound: 'electricPiano', range: [57, 76] },
       pluck: { name: 'Jazz guitar', sound: 'cleanGuitar', range: [52, 74] },
@@ -115,6 +133,7 @@ export const GENRES = {
     },
     kit: 'sampler',
     space: { walls: 'room', echo: 0.24, crackle: 0.5, tone: 12_000 },
+    beat: { drums: 1, tunes: 1.2 },
     tracks: HIPHOP,
   },
 
@@ -124,17 +143,18 @@ export const GENRES = {
     lights: {
       bell: { name: 'Music box', sound: 'musicBox', range: [69, 88] },
       pluck: { name: 'Nylon guitar', sound: 'nylonGuitar', range: [52, 74] },
-      marimba: { name: 'Kalimba', sound: 'kalimba', range: [60, 79] },
+      marimba: { name: 'Electric piano', sound: 'electricPiano', range: [57, 76] },
       pad: { name: 'Tape strings', sound: 'tapeStrings' },
       bass: { name: 'Soft bass', sound: 'bass' },
       lead: { name: 'Flute', sound: 'flute', range: [65, 84] },
       strum: { name: 'Clean guitar', sound: 'cleanGuitar', range: [52, 74] },
-      chime: { name: 'Glass bell', sound: 'glassBell', range: [69, 88] },
+      chime: { name: 'Kalimba', sound: 'kalimba', range: [69, 88] },
       choir: { name: 'Soft pad', sound: 'pad' },
       keys: { name: 'Piano', sound: 'piano', range: [55, 76] },
     },
     kit: 'dusty',
     space: { walls: 'room', echo: 0.5, crackle: 1, tone: 5200 },
+    beat: { drums: 1.25, bass: 1.2, tunes: 1.5 },
     tracks: LOFI,
   },
 
@@ -155,6 +175,7 @@ export const GENRES = {
     },
     kit: 'break',
     space: { walls: 'room', echo: 0.3 },
+    beat: { drums: 0.95, tunes: 1.1 },
     tracks: FUNK,
   },
 
@@ -168,13 +189,14 @@ export const GENRES = {
       pad: { name: 'Strings', sound: 'strings' },
       bass: { name: 'Organ bass', sound: 'organBass' },
       lead: { name: 'Big synth', sound: 'superSaw', range: [60, 79] },
-      strum: { name: 'Clean guitar', sound: 'cleanGuitar', range: [57, 78] },
+      strum: { name: 'Vocal chop', sound: 'vocalChop', range: [57, 76] },
       chime: { name: 'Glass bell', sound: 'glassBell', range: [67, 86] },
       choir: { name: 'Voices', sound: 'voices' },
       keys: { name: 'Organ', sound: 'organ', range: [57, 76] },
     },
     kit: 'club',
     space: { walls: 'room', echo: 0.45, pump: 0.55 },
+    beat: { drums: 0.92, bass: 1.2, tunes: 1.2 },
     tracks: HOUSE,
   },
 
@@ -188,13 +210,14 @@ export const GENRES = {
       pad: { name: 'Dark pad', sound: 'pad' },
       bass: { name: 'Reese bass', sound: 'reese' },
       lead: { name: 'Big synth', sound: 'superSaw', range: [60, 79] },
-      strum: { name: 'Clean guitar', sound: 'cleanGuitar', range: [57, 78] },
+      strum: { name: 'Vocal chop', sound: 'vocalChop', range: [60, 79] },
       chime: { name: 'Kalimba', sound: 'kalimba', range: [64, 83] },
       choir: { name: 'Voices', sound: 'voices' },
       keys: { name: 'Piano', sound: 'piano', range: [57, 78] },
     },
     kit: 'break',
     space: { walls: 'hall', echo: 0.4 },
+    beat: { drums: 2.3, bass: 2.2, tunes: 1.6 },
     tracks: DNB,
   },
 
@@ -209,8 +232,8 @@ export const GENRES = {
       bass: { name: 'Analog bass', sound: 'analogBass' },
       lead: { name: 'Lead guitar', sound: 'leadGuitar', range: [62, 81] },
       strum: { name: 'Clean guitar', sound: 'cleanGuitar', range: [57, 78] },
-      chime: { name: 'Music box', sound: 'musicBox', range: [69, 88] },
-      choir: { name: 'Soft pad', sound: 'pad' },
+      chime: { name: 'Tubular bell', sound: 'tubularBell', range: [64, 83] },
+      choir: { name: 'Saxophone', sound: 'saxophone' },
       keys: { name: 'Electric piano', sound: 'electricPiano', range: [57, 76] },
     },
     kit: 'gated',
@@ -220,6 +243,7 @@ export const GENRES = {
       pump: 0.35,
       delay: { beats: 0.75, feedback: 0.3, level: 0.22 },
     },
+    beat: { drums: 1.1, bass: 1.7, tunes: 1.05 },
     tracks: SYNTHWAVE,
   },
 
@@ -235,7 +259,7 @@ export const GENRES = {
       bass: { name: 'Dub bass', sound: 'sub' },
       lead: { name: 'Trumpet', sound: 'trumpet', range: [60, 77] },
       strum: { name: 'Clean guitar', sound: 'cleanGuitar', range: [55, 76] },
-      chime: { name: 'Steel drum', sound: 'steelDrum', range: [64, 83] },
+      chime: { name: 'Dub siren', sound: 'warble', range: [64, 83] },
       choir: { name: 'Voices', sound: 'voices' },
       keys: { name: 'Piano', sound: 'piano', range: [57, 76] },
     },
@@ -245,6 +269,7 @@ export const GENRES = {
       echo: 0.4,
       delay: { beats: 0.75, feedback: 0.55, level: 0.5 },
     },
+    beat: { drums: 1.25, tunes: 1.15 },
     tracks: DUB,
   },
 
@@ -265,6 +290,7 @@ export const GENRES = {
     },
     kit: 'heavy',
     space: { walls: 'room', echo: 0.28 },
+    beat: { drums: 1.25, bass: 1.5, tunes: 1.3 },
     tracks: METAL,
   },
 
@@ -281,10 +307,11 @@ export const GENRES = {
       strum: { name: 'Warble', sound: 'warble', range: [60, 79] },
       chime: { name: 'Coin', sound: 'coin', range: [72, 91] },
       choir: { name: 'Siren', sound: 'theremin' },
-      keys: { name: 'Old synth', sound: 'synthPluck', range: [62, 81] },
+      keys: { name: 'Laser', sound: 'zap', range: [62, 81] },
     },
     kit: 'chip',
     space: { walls: 'room', echo: 0.12 },
+    beat: { drums: 1.15, tunes: 0.95 },
     tracks: CHIPTUNE,
   },
 
@@ -325,6 +352,7 @@ export const GENRES = {
     },
     kit: 'rock',
     space: { walls: 'room', echo: 0.35 },
+    beat: { drums: 1.15, bass: 1.3, tunes: 1.2 },
     tracks: ROCK,
   },
 
@@ -345,6 +373,7 @@ export const GENRES = {
     },
     kit: 'latin',
     space: { walls: 'room', echo: 0.4 },
+    beat: { drums: 1.4, bass: 1.2, tunes: 0.85 },
     tracks: LATIN,
   },
 
@@ -358,13 +387,14 @@ export const GENRES = {
       pad: { name: 'Voices', sound: 'voices' },
       bass: { name: 'Wobble bass', sound: 'wobbleBass' },
       lead: { name: 'Big synth', sound: 'superSaw', range: [60, 79] },
-      strum: { name: 'Beep', sound: 'square', range: [64, 83] },
-      chime: { name: 'Kalimba', sound: 'kalimba', range: [64, 83] },
+      strum: { name: 'Growl', sound: 'growlBass', range: [38, 50] },
+      chime: { name: 'Vocal chop', sound: 'vocalChop', range: [64, 83] },
       choir: { name: 'Strings', sound: 'strings' },
       keys: { name: 'Piano', sound: 'piano', range: [57, 78] },
     },
     kit: 'giant',
     space: { walls: 'room', echo: 0.4, pump: 0.45 },
+    beat: { drums: 0.95, bass: 1.1, tunes: 1.4 },
     tracks: DUBSTEP,
   },
 
@@ -385,6 +415,7 @@ export const GENRES = {
     },
     kit: 'silk',
     space: { walls: 'hall', echo: 0.35 },
+    beat: { drums: 1.35, bass: 1.1, tunes: 1.35 },
     tracks: RNB,
   },
 
@@ -398,8 +429,8 @@ export const GENRES = {
       pad: { name: 'Fiddle', sound: 'fiddle' },
       bass: { name: 'Double bass', sound: 'uprightBass' },
       lead: { name: 'Harmonica', sound: 'harmonica', range: [62, 81] },
-      strum: { name: 'Acoustic guitar', sound: 'nylonGuitar', range: [52, 74] },
-      chime: { name: 'Bright guitar', sound: 'cleanGuitar', range: [62, 83] },
+      strum: { name: 'Acoustic guitar', sound: 'acousticGuitar', range: [52, 74] },
+      chime: { name: 'Twangy guitar', sound: 'twang', range: [62, 83] },
       choir: { name: 'Squeezebox', sound: 'accordion' },
       keys: { name: 'Organ', sound: 'organ', range: [57, 76] },
     },
@@ -438,7 +469,7 @@ export const GENRES = {
       pad: { name: 'Voices', sound: 'voices' },
       bass: { name: 'Double bass', sound: 'uprightBass' },
       lead: { name: 'Fiddle', sound: 'fiddle', range: [62, 81] },
-      strum: { name: 'Guitar', sound: 'nylonGuitar', range: [52, 74] },
+      strum: { name: 'Guitar', sound: 'acousticGuitar', range: [52, 74] },
       chime: { name: "Ship's bell", sound: 'tubularBell', range: [67, 86] },
       choir: { name: 'Harmonica', sound: 'harmonica' },
       keys: { name: 'Old piano', sound: 'piano', range: [57, 78] },
@@ -470,36 +501,35 @@ export const firstTrack = (genre: GenreId) => Object.keys(genreOf(genre).tracks)
 
 const arrangements = new Map<string, Arrangement>()
 
-export function arrangementOf({ genre, track }: { genre: GenreId; track: string }): Arrangement {
-  const name = `${genre} ${track}`
-  if (!arrangements.has(name)) arrangements.set(name, arrange(genreOf(genre), track))
+/** What decides how a song is arranged. */
+type Style = Pick<Song, 'genre' | 'track'> & Partial<Pick<Song, 'band' | 'inTime' | 'realTime'>>
+
+export function arrangementOf({ genre, track, band, inTime, realTime }: Style): Arrangement {
+  const isAlone = band === 0 && !!inTime && !realTime && !!genreOf(genre).beat
+  const name = `${genre} ${track} ${isAlone}`
+  if (!arrangements.has(name)) arrangements.set(name, arrange(genre, track, isAlone))
   return arrangements.get(name)!
 }
 
-function arrange({ timing, lights, kit, space, tracks }: Genre, id: string): Arrangement {
-  const { chords, swing = timing.swing, volume, space: changes, ...track } = tracks[id]!
+/** `isAlone` is for lights that have to keep the beat themselves. Hip hop is made of loops in any case. */
+function arrange(genre: GenreId, id: string, isAlone: boolean): Arrangement {
+  const { timing, lights, kit, space, beat, tracks } = genreOf(genre)
+  const isHiphop = genre === 'hiphop'
+  const { chords, swing = timing.swing, triplets, volume, space: changes, ...track } = tracks[id]!
+  const named = chordsNamed(chords)
   return {
     lights,
     kit,
     ...track,
-    places: timing.loops ? placesOf(track.drums) : {},
-    chords: chordsNamed(chords),
-    timing: { ...timing, swing },
+    seats: !isAlone ? [] : isHiphop ? HIPHOP_SEATS : trackSeats(track),
+    balance: isAlone && beat ? beat : { drums: 1, tunes: 1 },
+    places: isHiphop ? hiphopPlaces(track.drums) : isAlone ? trackPlaces(track) : {},
+    chords: named,
+    scale: scaleOf(named),
+    timing: { ...timing, swing, triplets, loops: isHiphop || isAlone },
+    isFolded: isHiphop,
     space: { ...space, volume, ...changes },
   }
-}
-
-/** The lights hit a drum where the beat of the track has it, and the bass goes along with the kick. */
-function placesOf({ kick, snare, clap, rim, hat, shaker }: Track['drums']): Arrangement['places'] {
-  const backbeat = snare ?? clap ?? rim
-  const lines = { kick, bass: kick, snare: backbeat, clap: clap ?? backbeat, hat: hat ?? shaker }
-  return Object.fromEntries(
-    Object.entries(lines).flatMap(([name, line]) => {
-      const signs = [...(line ?? '').replaceAll(' ', '')]
-      const steps = signs.flatMap((sign, step) => (/[.o]/.test(sign) ? [] : [step]))
-      return steps.length ? [[name, { steps, length: signs.length }]] : []
-    }),
-  )
 }
 
 export const hasBand = ({ parts }: Arrangement) => parts.length > 0

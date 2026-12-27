@@ -7,8 +7,15 @@ export const SYNTHWAVE = {
     beatsPerMinute: 100,
     chords: 'Amadd9 Fadd9 Cadd9 Gadd9',
     chordBars: 2,
-    drums: { kick: 'X.......X.......', snare: '....X.......X...', hat: 'x.o.x.o.x.o.x.o.' },
-    fill: { snare: '....X.......X...', tom: '........xxx.x.X.' },
+    drums: {
+      kick: 'X.......X.......',
+      snare: '....X.......X...',
+      hat: 'x.o.x.o.x.o.x.o.',
+    },
+    fill: {
+      snare: '....X.......X...',
+      tom: '........xxx.x.X.',
+    },
     parts: [
       {
         name: 'Bass',
@@ -22,11 +29,19 @@ export const SYNTHWAVE = {
         sound: 'strings',
         plays: 'chords',
         line: 'x-------------..',
-        loudness: 0.4,
+        loudness: 0.34,
+      },
+      {
+        name: 'Lead',
+        sound: 'polySynth',
+        plays: 'riff',
+        line: '................ 5-------3---2---',
+        octave: 1,
+        loudness: 0.3,
       },
     ],
-    loudness: 1,
-    volume: 1.25,
+    loudness: 1.43,
+    volume: 0.88,
   },
   outrun: {
     name: 'Outrun',
@@ -37,11 +52,20 @@ export const SYNTHWAVE = {
     drums: {
       kick: 'X...X...X...X...',
       snare: '....X.......X...',
-      hat: '..x...x...x...x.',
+      hat: 'x.xxx.xxx.xxx.xx',
+      open: '..x...x...x...x.',
     },
-    fill: { snare: '....X...x.x.XxXx' },
+    fill: {
+      snare: '....X...x.x.XxXx',
+    },
     parts: [
-      { name: 'Bass', sound: 'analogBass', plays: 'bass', line: 'r.R.r.R.r.R.r.R.', loudness: 0.7 },
+      {
+        name: 'Bass',
+        sound: 'analogBass',
+        plays: 'bass',
+        line: 'r.Rrr.Rrr.Rrr.Rr',
+        loudness: 0.68,
+      },
       {
         name: 'Arpeggio',
         sound: 'synthPluck',
@@ -57,8 +81,8 @@ export const SYNTHWAVE = {
         loudness: 0.35,
       },
     ],
-    loudness: 0.99,
-    volume: 1.14,
+    loudness: 1.26,
+    volume: 0.85,
   },
   sunset: {
     name: 'Sunset beach',
@@ -66,29 +90,43 @@ export const SYNTHWAVE = {
     beatsPerMinute: 84,
     chords: 'Fmaj7 G6 Em7 Am7',
     chordBars: 2,
-    drums: { kick: 'X.....x.X.......', snare: '....X.......X...', shaker: 'x.o.x.o.x.o.x.o.' },
-    fill: { tom: '..........x.x.X.' },
+    drums: {
+      kick: 'X.....x.X.......',
+      snare: '....X.......X...',
+      shaker: 'x.o.x.o.x.o.x.o.',
+    },
+    fill: {
+      tom: '..........x.x.X.',
+    },
     parts: [
-      { name: 'Bass', sound: 'analogBass', plays: 'bass', line: 'r-----r-r---5---', loudness: 0.7 },
+      {
+        name: 'Bass',
+        sound: 'analogBass',
+        plays: 'bass',
+        line: 'r-----r-r---5---',
+        loudness: 0.7,
+      },
       {
         name: 'Synth',
         sound: 'polySynth',
         plays: 'chords',
         line: 'x---------------',
-        loudness: 0.35,
+        loudness: 0.33,
       },
       {
         name: 'Bell',
         sound: 'glassBell',
         plays: 'riff',
-        line: '....5...3....... ....7...5...3...',
-        loudness: 0.35,
+        line: '....5---3------- ....7---5---3---',
         octave: 1,
+        loudness: 0.33,
       },
     ],
-    loudness: 1.06,
-    volume: 1.23,
-    space: { pump: 0.2 },
+    loudness: 1.64,
+    volume: 0.92,
+    space: {
+      pump: 0.2,
+    },
   },
   chase: {
     name: 'Car chase',
@@ -99,16 +137,19 @@ export const SYNTHWAVE = {
     drums: {
       kick: 'X...X...X...X...',
       snare: '....X.......X...',
-      hat: 'x.x.x.x.x.x.x.x.',
+      hat: 'xxxxxxxxxxxxxxxx',
       tom: '..............x.',
     },
-    fill: { snare: '....X.......XxXx', tom: 'x..x..x.x.xx....' },
+    fill: {
+      snare: '....X.......XxXx',
+      tom: 'x..x..x.x.xx....',
+    },
     parts: [
       {
         name: 'Bass',
         sound: 'dirtyBass',
         plays: 'bass',
-        line: 'r.rrr.rrr.rrr.7. r.rrr.rrr.r.5.3.',
+        line: 'r.rrr.rrr.rrr.rr r.rrr.rrr.rr3.4.',
         loudness: 0.7,
       },
       {
@@ -118,10 +159,19 @@ export const SYNTHWAVE = {
         line: 'x.....x......... x.....x...x.....',
         loudness: 0.35,
       },
+      {
+        name: 'Strings',
+        sound: 'strings',
+        plays: 'chords',
+        line: 'x---------------',
+        loudness: 0.22,
+      },
     ],
-    loudness: 0.97,
-    volume: 1.06,
-    space: { walls: 'room' },
+    loudness: 1.31,
+    volume: 0.81,
+    space: {
+      walls: 'room',
+    },
   },
   arcade: {
     name: 'Arcade',
@@ -135,7 +185,9 @@ export const SYNTHWAVE = {
       clap: '....x.......x...',
       hat: 'x.x.x.x.x.x.x.x.',
     },
-    fill: { snare: '....X.....x.X.xx' },
+    fill: {
+      snare: '....X.....x.X.xx',
+    },
     parts: [
       {
         name: 'Bass',
@@ -148,9 +200,9 @@ export const SYNTHWAVE = {
         name: 'Tune',
         sound: 'synthPluck',
         plays: 'riff',
-        line: '5..3..r.3..5.... R..5..3.r.......',
-        loudness: 0.42,
+        line: '5..3..2.3..5.... R..5..3.2.r.....',
         octave: 1,
+        loudness: 0.4,
       },
       {
         name: 'Synth',
@@ -160,8 +212,8 @@ export const SYNTHWAVE = {
         loudness: 0.28,
       },
     ],
-    loudness: 1.13,
-    volume: 1.1,
+    loudness: 1.62,
+    volume: 0.83,
   },
   slowdance: {
     name: 'Slow dance',
@@ -169,10 +221,22 @@ export const SYNTHWAVE = {
     beatsPerMinute: 70,
     chords: 'Cadd9 Am7 Fmaj7 G6',
     chordBars: 1,
-    drums: { kick: 'X.........X.....', snare: '........X.......', hat: 'x.x.x.x.x.x.x.x.' },
-    fill: { tom: '..........x.x.xX' },
+    drums: {
+      kick: 'X.........X.....',
+      snare: '........X.......',
+      hat: 'x.x.x.x.x.x.x.x.',
+    },
+    fill: {
+      tom: '..........x.x.xX',
+    },
     parts: [
-      { name: 'Bass', sound: 'analogBass', plays: 'bass', line: 'r---------r---5-', loudness: 0.7 },
+      {
+        name: 'Bass',
+        sound: 'analogBass',
+        plays: 'bass',
+        line: 'r---------r---5-',
+        loudness: 0.7,
+      },
       {
         name: 'Keys',
         sound: 'electricPiano',
@@ -185,12 +249,21 @@ export const SYNTHWAVE = {
         sound: 'strings',
         plays: 'chords',
         line: 'x---------------',
-        loudness: 0.28,
+        loudness: 0.24,
+      },
+      {
+        name: 'Saxophone',
+        sound: 'saxophone',
+        plays: 'riff',
+        line: '................ 5-----3-2---3---',
+        loudness: 0.26,
       },
     ],
-    loudness: 1.18,
-    volume: 1.4,
-    space: { pump: 0 },
+    loudness: 1.67,
+    volume: 1.02,
+    space: {
+      pump: 0,
+    },
   },
   neoncity: {
     name: 'Neon city',
@@ -198,29 +271,43 @@ export const SYNTHWAVE = {
     beatsPerMinute: 95,
     chords: 'Dm Bb Gm A',
     chordBars: 2,
-    drums: { kick: 'X.....x...X.....', snare: '....X.......X...', hat: 'x.x.x.x.x.x.x.xx' },
-    fill: { tom: '..........xx.x.x' },
+    drums: {
+      kick: 'X.....x...X.....',
+      snare: '....X.......X...',
+      hat: 'x.x.x.x.x.x.x.xx',
+    },
+    fill: {
+      tom: '..........xx.x.x',
+    },
     parts: [
-      { name: 'Bass', sound: 'reese', plays: 'bass', line: 'r--r--r-r--r--5-', loudness: 0.75 },
+      {
+        name: 'Bass',
+        sound: 'reese',
+        plays: 'bass',
+        line: 'r--r--r-r--r--5-',
+        loudness: 0.75,
+      },
       {
         name: 'Strings',
         sound: 'strings',
         plays: 'chords',
         line: 'x---------------',
-        loudness: 0.38,
+        loudness: 0.36,
       },
       {
         name: 'Bell',
         sound: 'glassBell',
         plays: 'riff',
-        line: '......5.......3. ......R.....5...',
-        loudness: 0.3,
+        line: '......5-----3--- ......R---5-----',
         octave: 1,
+        loudness: 0.3,
       },
     ],
-    loudness: 1.19,
-    volume: 1.3,
-    space: { pump: 0.45 },
+    loudness: 1.67,
+    volume: 0.83,
+    space: {
+      pump: 0.45,
+    },
   },
   horrorfilm: {
     name: 'Horror film',
@@ -228,18 +315,29 @@ export const SYNTHWAVE = {
     beatsPerMinute: 78,
     chords: 'Cm Ab Fm G',
     chordBars: 2,
-    drums: { kick: 'X...............', hat: '....x.......x...' },
-    fill: { tom: '........x...x.x.' },
+    drums: {
+      kick: 'X...............',
+      hat: '....x.......x...',
+    },
+    fill: {
+      tom: '........x...x.x.',
+    },
     parts: [
       {
         name: 'Cold tune',
         sound: 'musicBox',
         plays: 'riff',
-        line: 'r.5.3.5.r.5.3.5. R.5.3.5.R.5.3.5.',
-        loudness: 0.45,
+        line: 'R.5.3.5.R.5.3.2. R.5.3.5.R.5.b.5.',
         octave: 1,
+        loudness: 0.45,
       },
-      { name: 'Bass', sound: 'analogBass', plays: 'bass', line: 'r-------r-------', loudness: 0.7 },
+      {
+        name: 'Bass',
+        sound: 'analogBass',
+        plays: 'bass',
+        line: 'r-------r-------',
+        loudness: 0.7,
+      },
       {
         name: 'Strings',
         sound: 'strings',
@@ -248,9 +346,11 @@ export const SYNTHWAVE = {
         loudness: 0.35,
       },
     ],
-    loudness: 1.87,
-    volume: 1.41,
-    space: { pump: 0 },
+    loudness: 2.82,
+    volume: 0.94,
+    space: {
+      pump: 0,
+    },
   },
   training: {
     name: 'Training montage',
@@ -264,7 +364,9 @@ export const SYNTHWAVE = {
       hat: 'x.xxx.xxx.xxx.xx',
       crash: 'x............... ................',
     },
-    fill: { tom: 'x.x.x.x.xxxxxxxx' },
+    fill: {
+      tom: 'x.x.x.x.xxxxxxxx',
+    },
     parts: [
       {
         name: 'Bass',
@@ -277,19 +379,19 @@ export const SYNTHWAVE = {
         name: 'Synth',
         sound: 'polySynth',
         plays: 'chords',
-        line: 'x-----x-..x-----',
+        line: 'x-----x-..x-..x-',
         loudness: 0.38,
       },
       {
         name: 'Guitar',
         sound: 'leadGuitar',
         plays: 'riff',
-        line: '................ 5-----3-r---3---',
+        line: '................ 5-----3-2---r---',
         loudness: 0.3,
       },
     ],
-    loudness: 0.86,
-    volume: 1.18,
+    loudness: 1.29,
+    volume: 0.77,
   },
   spacestation: {
     name: 'Space station',
@@ -297,8 +399,13 @@ export const SYNTHWAVE = {
     beatsPerMinute: 88,
     chords: 'Am F Dm E',
     chordBars: 2,
-    drums: { kick: 'X.......X.......', snare: '............X...' },
-    fill: { tom: '......x...x...x.' },
+    drums: {
+      kick: 'X.......X.......',
+      snare: '............X...',
+    },
+    fill: {
+      tom: '......x...x...x.',
+    },
     parts: [
       {
         name: 'Bass',
@@ -312,12 +419,25 @@ export const SYNTHWAVE = {
         sound: 'synthPluck',
         plays: 'arpeggio',
         line: 'x.x.x.x.x.x.x.x.',
-        loudness: 0.35,
+        loudness: 0.33,
       },
-      { name: 'Pad', sound: 'pad', plays: 'chords', line: 'x---------------', loudness: 0.4 },
+      {
+        name: 'Pad',
+        sound: 'pad',
+        plays: 'chords',
+        line: 'x---------------',
+        loudness: 0.4,
+      },
     ],
-    loudness: 1.58,
-    volume: 1.4,
-    space: { pump: 0.2, delay: { beats: 0.75, feedback: 0.45, level: 0.3 } },
+    loudness: 2.35,
+    volume: 0.94,
+    space: {
+      pump: 0.2,
+      delay: {
+        beats: 0.75,
+        feedback: 0.45,
+        level: 0.3,
+      },
+    },
   },
 } satisfies Tracks

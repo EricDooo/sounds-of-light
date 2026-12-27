@@ -2,7 +2,7 @@ import type { Note } from './composer.ts'
 import type { Drum } from './drums.ts'
 import type { Arrangement } from './genres.ts'
 import type { Part } from './track.ts'
-import { BAR, chordAt, lowNote, within, type Chord } from './harmony.ts'
+import { BAR, chordAt, intervalOf, lowNote, middleNote, within, type Chord } from './harmony.ts'
 import { STEP, swung } from '../lights/pattern.ts'
 
 const STEPS_IN_BAR = BAR / STEP
@@ -18,15 +18,16 @@ const HITS: Record<string, number> = { X: 1, x: 0.72, o: 0.34 }
 const ROLL_START = 0.6
 
 /**
- * The band that plays along with the lights. A line has a sign for each sixteenth note, and starts over when it ends:
- * r is the root of the chord, R the same an octave up, 3, 5 and 7 its other notes, x all of them, X the same but louder, and - holds the note.
+ * The band that plays along with the lights. A line has a sign for each sixteenth note, and starts over when it ends.
+ * In chords, x is all notes and X the same but louder. In tunes and basses, the signs are the ones of `intervalOf`, and
+ * n is the root of the chord that comes next, already played before it, and a, just below that one, leads over to it. A
+ * dot is a rest, and - holds the note.
  */
 export function bandNotes(band: Arrangement, loudness: number, from: number, to: number): Note[] {
-  const { swing } = band.timing
   const notes: Note[] = []
   const lastStep = Math.floor(to / STEP)
   for (let step = Math.max(0, Math.floor(from / STEP) - 1); step <= lastStep; step++) {
-    const time = swung(step * STEP, swing)
+    const time = swung(step * STEP, band.timing)
     notes.push(
       ...drumsAt(band, step, time),
       ...band.parts.flatMap((part) => partAt(band, part, step, time)),
@@ -64,7 +65,11 @@ function partAt(band: Arrangement, part: Part, step: number, time: number): Note
   let steps = 1
   while (signAt(part.line, step + steps) === '-') steps++
 
-  const pitches = pitchesFor(part, sign, step, chordAt(band, step * STEP))
+  const chord = chordAt(band, step * STEP)
+  const next = chordAt(band, (step + steps) * STEP)
+  const pitches = band.isFolded
+    ? foldedPitches(part, sign, step, chord)
+    : pitchesFor(band, part, sign, step, chord, next)
   return pitches.map((pitch) => ({
     ...bandNote(part.name, part.sound, time, part.loudness * (sign === 'X' ? ACCENT : 1)),
     pitch,
@@ -73,11 +78,33 @@ function partAt(band: Arrangement, part: Part, step: number, time: number): Note
   }))
 }
 
-function pitchesFor(part: Part, sign: string, step: number, chord: Chord): number[] {
+function pitchesFor(
+  { scale }: Arrangement,
+  part: Part,
+  sign: string,
+  step: number,
+  chord: Chord,
+  next: Chord,
+): number[] {
   const { plays, octave = 0 } = part
+  if (plays === 'chords' || plays === 'arpeggio') return chordPitches(part, step, chord)
+  const rootOf = ([root]: Chord) => (plays === 'bass' ? lowNote(root!) : middleNote(root!))
+  const early = { n: 0, a: -1 }[sign]
+  const pitch =
+    early === undefined ? rootOf(chord) + intervalOf(sign, chord, scale) : rootOf(next) + early
+  return [pitch + 12 * octave]
+}
+
+function chordPitches({ plays, octave = 0 }: Part, step: number, chord: Chord): number[] {
   if (plays === 'chords') return chord.map((note) => within(note, [55, 66]) + 12 * octave)
-  if (plays === 'arpeggio') return [within(chord[step % chord.length]!, [72, 83]) + 12 * octave]
-  const place = plays === 'bass' ? lowNote : middleNote
+  return [within(chord[step % chord.length]!, [72, 83]) + 12 * octave]
+}
+
+/** Every note of a tune within one octave, as if it was played on the few pads of a sampler. */
+function foldedPitches(part: Part, sign: string, step: number, chord: Chord): number[] {
+  const { plays, octave = 0 } = part
+  if (plays === 'chords' || plays === 'arpeggio') return chordPitches(part, step, chord)
+  const place = plays === 'bass' ? lowNote : (note: number) => within(note, [60, 71])
   const up = sign === 'R' ? octave + 1 : octave
   return [place(noteOf(chord, sign)) + 12 * up]
 }
@@ -88,8 +115,6 @@ function noteOf(chord: Chord, sign: string): number {
   if (sign === '7') return chord[3] ?? chord[1]!
   return chord[0]!
 }
-
-const middleNote = (note: number) => within(note, [60, 71])
 
 /** The spaces in a line are only there to read it better. */
 function signAt(line: string, step: number): string {

@@ -73,6 +73,8 @@ export interface Timing {
   shift: number
   /** How late every other sixteenth note comes, as a part of one. */
   swing: number
+  /** Splits every beat into three instead, as blues, gospel and jigs do. */
+  triplets?: boolean
   /** Whether every pattern is made to fit into a loop. */
   loops?: boolean
   /** The only sixteenth notes that a flash can be moved to. Usually it can be any of them. */
@@ -114,7 +116,7 @@ export function flashesBetween(light: Flashing, timing: Timing, from: number, to
     flashes.forEach((flash, index) => {
       const exact = start + flash.start
       const moved = places ? nearestPlace(exact, places) : exact
-      const time = timing.inTime ? swung(moved, timing.swing) : moved
+      const time = timing.inTime ? swung(moved, timing) : moved
       if (time <= from || time > to) return
       const isTaken = places && found.some((other) => other.time === time)
       if (!isTaken) found.push({ ...flash, time, index })
@@ -140,9 +142,20 @@ function startOf(time: number, length: number, { inTime, grid, shift }: Timing):
 }
 
 /** Every other sixteenth note comes a little late, which makes a beat sway. */
-export function swung(time: number, swing: number): number {
+export function swung(time: number, { swing, triplets }: Pick<Timing, 'swing' | 'triplets'>) {
+  if (triplets) return inTriplets(time)
   const isOffbeat = Math.round(time / STEP) % 2 !== 0
   return isOffbeat ? time + swing * STEP : time
+}
+
+const BEAT_STEPS = 4
+/** The first three sixteenths of a beat become its triplet, and the fourth a short note before the next beat. */
+const TRIPLET = [0, 1 / 3, 2 / 3, 5 / 6]
+
+function inTriplets(time: number): number {
+  const step = Math.round(time / STEP)
+  const beat = Math.floor(step / BEAT_STEPS)
+  return (beat + TRIPLET[step - beat * BEAT_STEPS]!) * BEAT_STEPS * STEP
 }
 
 export function isLitAt(light: Flashing, timing: Timing, time: number): boolean {

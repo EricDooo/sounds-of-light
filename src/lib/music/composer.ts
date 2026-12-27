@@ -10,6 +10,8 @@ import type { Sound } from './sounds.ts'
 export interface Voice {
   light: Light
   instrument: Instrument
+  /** Where in the bar it plays, if it shares a drum with another light. */
+  places?: Places
   /** From 0 to 1. */
   loudness: number
   /** From -1, left, to 1, right. */
@@ -39,10 +41,14 @@ const OFFBEAT_LOUDNESS = 0.8
 const DOT_LOUDNESS = 0.6
 
 /** How the flashes of a light are moved onto the beat. In some genres that depends on what the light plays. */
-export const timingOf = (band: Arrangement, inTime: boolean, instrument: Instrument): Timing => ({
+export const timingOf = (
+  band: Arrangement,
+  inTime: boolean,
+  { instrument, places }: Pick<Voice, 'instrument' | 'places'>,
+): Timing => ({
   ...band.timing,
   inTime,
-  places: (band.places as Partial<Record<Instrument, Places>>)[instrument],
+  places: places ?? (band.places as Partial<Record<Instrument, Places>>)[instrument],
 })
 
 /** Every note that starts after `from`, up to and including `to`. The same song always gives the same notes. */
@@ -53,8 +59,8 @@ export function lightNotes(
   from: number,
   to: number,
 ): Note[] {
-  const notes = voices.flatMap(({ light, instrument, loudness, pan, entrance }) => {
-    const timing = timingOf(band, inTime, instrument)
+  const notes = voices.flatMap(({ light, instrument, places, loudness, pan, entrance }) => {
+    const timing = timingOf(band, inTime, { instrument, places })
     return flashesBetween(light, timing, Math.max(from, entrance - 1e-6), to).map((flash) => {
       const isStrong = flash.isDash ?? isOnBeat(flash.time)
       return {
