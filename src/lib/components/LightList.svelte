@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { coastOf } from '../lights/coasts.ts'
   import type { Light } from '../lights/light.ts'
   import { lightsNamed, type Studio } from '../studio.svelte.ts'
   import LightRow from './LightRow.svelte'
 
   let { studio, onfull }: { studio: Studio; onfull: () => void } = $props()
 
-  const MOST_FOUND = 5
+  const MOST_FOUND = 6
   const lights = $derived(studio.listed)
   const isChoosing = $derived(studio.song.mode === 'choose')
   let wanted = $state('')
@@ -17,24 +16,26 @@
   )
 
   const EMPTY = {
-    listen: 'No lights here. Move the ring closer to the coast.',
+    listen: 'No lights here. Move the ring to a coast.',
     choose: 'Tap a light on the map, look one up by name, or press Surprise me.',
     sail: 'Open sea. The next light fades in as the boat gets closer.',
   }
 
   function add(light: Light) {
-    if (!studio.pick(light.id)) return onfull()
-    if (light.kind === 'airport') studio.song.airports = true
-    if (coastOf(light) !== studio.coast) studio.visit(coastOf(light).id)
-    wanted = ''
+    if (studio.add(light)) wanted = ''
+    else onfull()
   }
 </script>
 
 <div class="head">
   <h2 aria-live="polite">
-    {lights.length}
-    {lights.length === 1 ? 'light' : 'lights'}
-    {isChoosing ? 'in your song' : 'in the ring'}
+    {#if studio.isReady}
+      {lights.length}
+      {lights.length === 1 ? 'light' : 'lights'}
+      {isChoosing ? 'in your song' : 'in the ring'}
+    {:else}
+      Lights on their way
+    {/if}
   </h2>
   {#if !isChoosing}
     <button onclick={() => studio.keepRing()} disabled={!lights.length}>Keep these</button>
@@ -63,7 +64,7 @@
       {#each found as light (light.id)}
         <li>
           <button onclick={() => add(light)}>
-            {light.name}<small>{coastOf(light).name}</small>
+            {light.name}<small>{light.country}</small>
           </button>
         </li>
       {:else}
@@ -77,7 +78,7 @@
   {#each lights as light (light.id)}
     <LightRow {light} {studio} />
   {:else}
-    <li class="empty">{EMPTY[studio.song.mode]}</li>
+    <li class="empty">{studio.isReady ? EMPTY[studio.song.mode] : ''}</li>
   {/each}
 </ul>
 

@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { guessTimings, readTimings } from '../src/lib/lights/chart.ts'
-import { ALL_COASTS, ALL_LIGHTS, coastOf } from '../src/lib/lights/coasts.ts'
 import { morsePattern, toMorse } from '../src/lib/lights/morse.ts'
 import { fromDurations, isLit, onTheBeat, phaseAt } from '../src/lib/lights/pattern.ts'
 import { sunsetAt } from '../src/lib/lights/sunset.ts'
+import { allLights, lightsAround } from '../src/lib/lights/world.ts'
+import './open-world.ts'
 
 describe('charts', () => {
   test('exact timings are read, however they are written', () => {
@@ -87,22 +88,46 @@ describe('sunset', () => {
 
 describe('the data', () => {
   test('every light has a different id, a name and a pattern that can be played', () => {
-    expect(new Set(ALL_LIGHTS.map((light) => light.id)).size).toBe(ALL_LIGHTS.length)
-    for (const { name, id, pattern, beatPattern, pitch } of ALL_LIGHTS) {
-      expect(name.length).toBeGreaterThan(1)
-      expect(id).toMatch(/^[nwra][0-9a-z]+$/) // links depend on this
-      expect(pattern.flashes.length).toBeGreaterThan(0)
-      expect(beatPattern.length % 0.5).toBe(0)
-      expect(pitch).toBeWithin(40, 90)
-    }
+    const lights = allLights()
+    expect(lights.length).toBeGreaterThan(8000)
+    expect(new Set(lights.map((light) => light.id)).size).toBe(lights.length)
+    // One expectation for each kind of mistake is much faster than several for each light.
+    const wrong = lights.filter(
+      ({ id, name, country, pattern, beatPattern, pitch }) =>
+        !/^[nwra][0-9a-z]+$/.test(id) || // links depend on this
+        name.length < 1 ||
+        !country ||
+        !pattern.flashes.length ||
+        beatPattern.length % 0.5 !== 0 ||
+        !(pitch >= 40 && pitch <= 90),
+    )
+    expect(wrong).toEqual([])
   })
 
-  test('the lights are where the map shows them', () => {
-    for (const light of ALL_LIGHTS) {
-      const [west, south, east, north] = coastOf(light).bounds
-      expect(light.longitude).toBeWithin(west - 0.3, east + 0.3)
-      expect(light.latitude).toBeWithin(south - 0.3, north + 0.3)
-    }
-    expect(ALL_COASTS.every((coast) => coast.land.length > 0)).toBe(true)
+  test.each([
+    ['Hornbjarg', 'Iceland', '2 flashes every 20 s'],
+    ['Cape Agulhas', 'South Africa', '1 flash every 5 s'],
+    ['Eddystone', 'United Kingdom', '2 flashes every 10 s'],
+    ['Fastnet Rock', 'Ireland', '1 flash every 5 s'],
+    ['Pigeon Point', 'United States of America', '1 flash every 10 s'],
+    ['Le Stiff', 'France', '2 flashes every 20 s'],
+  ])('%s is in %s and has %s', (name, country, description) => {
+    expect(allLights().find((light) => light.name === name)).toMatchObject({ country, description })
+  })
+
+  test('longitudes are counted the way the map does it', () => {
+    const outside = allLights().filter(({ longitude }) => longitude < -169 || longitude >= 191)
+    expect(outside).toEqual([])
+  })
+
+  test('the nearest lights are found, also from the other side of the date line', () => {
+    const around = lightsAround([-1.98, 56.43], 60) // Bell Rock
+    expect(around.length).toBeGreaterThan(5)
+    expect(around.map((a) => a.distance)).toEqual(
+      around.map((a) => a.distance).sort((a, b) => a - b),
+    )
+    const fiji = lightsAround([178.4, -18.15], 60).length
+    expect(fiji).toBeGreaterThan(0)
+    expect(lightsAround([178.4 - 360, -18.15], 60)).toHaveLength(fiji)
   })
 })

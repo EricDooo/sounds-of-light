@@ -1,8 +1,9 @@
-import type { Place } from './geography.ts'
-import { COASTS, type CoastId } from './lights/coasts.ts'
+import type { Bounds, Place } from './geography.ts'
 import type { Light } from './lights/light.ts'
+import { lightById, lightsIn, placeOf } from './lights/world.ts'
 import type { Mood } from './music/harmony.ts'
 import type { Instrument } from './music/instruments.ts'
+import { DESTINATIONS, viewOf, type DestinationId } from './places.ts'
 
 /** How the lights are chosen: the ones in a ring, the ones someone picked, or the ones a boat sails past. */
 export type Mode = 'listen' | 'choose' | 'sail'
@@ -11,7 +12,6 @@ export type Mode = 'listen' | 'choose' | 'sail'
 export interface Song {
   title: string
   mode: Mode
-  coast: CoastId
   /** The listening ring. In a boat trip it moves along with the boat. */
   ring: { place: Place; radius: number }
   route: Place[]
@@ -37,15 +37,14 @@ export const TEMPO = { slowest: 30, fastest: 240, step: 5 }
 export const MOST_LIGHTS = 12
 export const ROUTE_POINTS = 32
 
-export function starterSong(coast: CoastId = 'scotland'): Song {
-  const { start, route, lights } = COASTS[coast]
+export function starterSong(destination: DestinationId = 'scotland'): Song {
+  const { start, route, bounds } = DESTINATIONS[destination]
   return {
     title: '',
     mode: 'listen',
-    coast,
-    ring: { place: start, radius: 60 },
-    route,
-    picked: balancedMix(lights.filter((light) => !light.name.startsWith('Near '))),
+    ring: { place: start as Place, radius: 60 },
+    route: route as Place[],
+    picked: balancedMix(lightsIn(bounds as Bounds).filter(hasOwnName)),
     instruments: {},
     volumes: {},
     muted: [],
@@ -57,6 +56,9 @@ export function starterSong(coast: CoastId = 'scotland'): Song {
     atSunset: false,
   }
 }
+
+/** Lights without a name on the map are called after a neighbour, such as "Near Lismore". */
+export const hasOwnName = (light: Light) => !/^(Near |Lone light)/.test(light.name)
 
 const BALANCE: Partial<Record<Instrument, number>> = {
   bass: 2,
@@ -85,3 +87,11 @@ export function balancedMix(lights: Light[]): string[] {
 export const instrumentOf = (song: Song, light: Light) =>
   song.instruments[light.id] ?? light.instrument
 export const volumeOf = (song: Song, light: Light) => song.volumes[light.id] ?? 100
+
+/** The part of the map where a song takes place. */
+export function whereIs(song: Song): Bounds {
+  if (song.mode === 'listen') return viewOf([song.ring.place])
+  if (song.mode === 'sail') return viewOf(song.route)
+  const picked = song.picked.map(lightById).filter((light) => light !== undefined)
+  return viewOf(picked.length ? picked.map(placeOf) : [song.ring.place])
+}

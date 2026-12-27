@@ -2,6 +2,7 @@ import type { Place } from '../geography.ts'
 import type { Light } from '../lights/light.ts'
 import { isLit, phaseAt } from '../lights/pattern.ts'
 import { patternOf } from '../music/composer.ts'
+import { hasOwnName } from '../song.ts'
 import { ACCENT, colourOf, GLOW, INK } from './colours.ts'
 import type { View } from './view.ts'
 
@@ -35,6 +36,7 @@ const FADE_IN = 22 // per second
 const FADE_OUT = 7
 const RIPPLE = 900 // milliseconds
 const OFF_SCREEN = 90 // pixels
+const SMALLEST_RING = 9 // pixels
 /** The title is in this corner, so names stay out of it. */
 const TITLE = { width: 420, height: 92 }
 /** The choice of coast and the zoom buttons are in the other one. */
@@ -188,7 +190,8 @@ function paintRing(
   { place, radius }: NonNullable<Scene['ring']>,
 ) {
   context.beginPath()
-  context.arc(...view.toScreen(place), radius * view.pixelsPerKm(place[1]), 0, 7)
+  const size = Math.max(SMALLEST_RING, radius * view.pixelsPerKm(place[1]))
+  context.arc(...view.toScreen(place), size, 0, 7)
   context.lineWidth = 2.5
   context.strokeStyle = ACCENT
   context.stroke()
@@ -229,8 +232,7 @@ function paintNames(context: CanvasRenderingContext2D, view: View, scene: Scene)
 
   const taken: { left: number; right: number; y: number }[] = []
   for (const light of named) {
-    const isGuessedName = light.name.startsWith('Near ')
-    if (isGuessedName && light !== pointedAt) continue
+    if (!hasOwnName(light) && light !== pointedAt) continue
     const [x, y] = view.toScreen([light.longitude, light.latitude])
     const width = context.measureText(light.name).width
     const edge = view.width - (y < BUTTONS.height ? BUTTONS.width : 5)

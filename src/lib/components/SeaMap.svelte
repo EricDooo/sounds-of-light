@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { everyFrame } from '../every-frame.ts'
-  import { distanceKm, type Place } from '../geography.ts'
+  import type { Place } from '../geography.ts'
   import type { Light } from '../lights/light.ts'
+  import { lightsIn } from '../lights/world.ts'
   import { paintGround } from '../map/ground.ts'
   import { LightPainter } from '../map/light-painter.ts'
   import { View } from '../map/view.ts'
@@ -13,7 +14,10 @@
   const TAP = 7 // pixels: a shorter drag is a tap
   const NEAR_MOUSE = 16
   const NEAR_FINGER = 24
-  const ROUTE_STEP = 4 // kilometres between the points of a drawn route
+  const ROUTE_STEP = 6 // pixels between the points of a drawn route
+  /** Seen from far away, the lights would be on top of each other, so only the strongest ones are shown. */
+  const MOST_SHOWN = 800
+  const MOST_BEACONS_SHOWN = 300
 
   type Drag =
     | { kind: 'map'; last: [number, number] }
@@ -36,11 +40,14 @@
   let pressedAt: [number, number] = [0, 0]
   let pointedAt = $state.raw<Light | null>(null)
 
-  const visibleLights = $derived(
-    studio.coast.lights.filter(
-      (light) => light.kind === 'lighthouse' || studio.song.airports || studio.isPicked(light.id),
-    ),
-  )
+  const visibleLights = $derived.by(() => {
+    if (!studio.isReady) return []
+    const inView = lightsIn(studio.shown)
+    const lighthouses = inView.filter((light) => light.kind === 'lighthouse').slice(0, MOST_SHOWN)
+    const beacons = inView.filter((light) => light.kind === 'airport').slice(0, MOST_BEACONS_SHOWN)
+    return studio.song.airports ? [...lighthouses, ...beacons] : lighthouses
+  })
+  const visibleIds = $derived(new Set(visibleLights.map((light) => light.id)))
   const cursor = $derived(
     pointedAt && studio.song.mode === 'choose'
       ? 'pointer'
@@ -68,8 +75,9 @@
   })
 
   $effect(() => {
-    void studio.coast // whenever another coast is shown
-    showWholeCoast()
+    void studio.isReady // whenever there is land to paint, or somewhere to go
+    void studio.destination
+    untrack(goToDestination)
   })
 
   function currentScene() {
@@ -78,9 +86,11 @@
     const waiting = heard.filter(
       ({ light }) => studio.isPlaying && (entrances.get(light.id) ?? 0) > time,
     )
+    // Weak lights that play are shown from any distance.
+    const hidden = heard.map((voice) => voice.light).filter((light) => !visibleIds.has(light.id))
     const drawn = drag?.kind === 'route' ? drag.route : song.route
     return {
-      lights: visibleLights,
+      lights: [...visibleLights, ...hidden],
       playing: new Set(heard.filter((voice) => voice.loudness > 0).map((voice) => voice.light.id)),
       waiting: new Set(waiting.map((voice) => voice.light.id)),
       time,
@@ -102,20 +112,22 @@
       canvas.width = width * pixelRatio
       canvas.height = height * pixelRatio
     }
-    if (!hasMoved) showWholeCoast()
+    if (!hasMoved) goToDestination()
     // Painting now instead of in the next frame keeps the map from flickering.
     paintGroundAgain()
   }
 
-  function showWholeCoast() {
+  function goToDestination() {
     const isNarrow = view.width < 600
-    view.fit(studio.coast.bounds, { top: isNarrow ? 84 : 24, bottom: 8, side: 10 })
+    view.fit(studio.destination, { top: isNarrow ? 84 : 24, bottom: 8, side: 10 })
+    studio.shown = view.bounds // right away, since nothing is painted while the page is in the background
     hasMoved = false
     isGroundReady = false
   }
 
   function paintGroundAgain() {
-    paintGround(ground.getContext('2d')!, view, studio.coast, pixelRatio)
+    paintGround(ground.getContext('2d')!, view, pixelRatio)
+    studio.shown = view.bounds
     isGroundReady = true
   }
 
@@ -135,7 +147,7 @@
   function lightNear([x, y]: [number, number], within: number): Light | null {
     let nearest: Light | null = null
     let closest = within
-    for (const light of visibleLights) {
+    for (const light of [...visibleLights, ...studio.listed]) {
       const [lightX, lightY] = view.toScreen([light.longitude, light.latitude])
       const distance = Math.hypot(lightX - x, lightY - y)
       if (distance < closest) [nearest, closest] = [light, distance]
@@ -180,8 +192,8 @@
     else if (drag.kind === 'ring') {
       studio.song.ring.place = view.toPlace(x - drag.grip[0], y - drag.grip[1])
     } else if (drag.kind === 'route') {
-      const place = view.toPlace(x, y)
-      if (distanceKm(drag.route.at(-1)!, place) > ROUTE_STEP) drag.route.push(place)
+      const [lastX, lastY] = view.toScreen(drag.route.at(-1)!)
+      if (Math.hypot(x - lastX, y - lastY) > ROUTE_STEP) drag.route.push(view.toPlace(x, y))
     } else {
       view.move(x - drag.last[0], y - drag.last[1])
       drag.last = point

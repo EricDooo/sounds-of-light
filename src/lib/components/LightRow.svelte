@@ -1,6 +1,5 @@
 <script lang="ts">
   import { everyFrame } from '../every-frame.ts'
-  import { coastOf } from '../lights/coasts.ts'
   import type { Light } from '../lights/light.ts'
   import { phaseAt } from '../lights/pattern.ts'
   import { sunsetAt } from '../lights/sunset.ts'
@@ -29,8 +28,8 @@
   function sunsetTime(light: Light): string {
     const sunset = sunsetAt(light.longitude, light.latitude, new Date())
     if (!sunset) return ''
-    const { timeZone } = coastOf(light)
-    return sunset.toLocaleTimeString([], { timeZone, hour: 'numeric', minute: '2-digit' })
+    const time = sunset.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    return `${time} your time`
   }
 
   const percent = (seconds: number) => `${(seconds / pattern.length) * 100}%`
@@ -38,7 +37,7 @@
 
 <li class:muted={isMuted} style:--glow={colourOf(light)}>
   <div class="name">
-    <b title={light.name}>{light.name}</b>
+    <b title="{light.name}, {light.country}">{light.name}</b>
     <small title={light.isGuess ? 'The lengths of the flashes are a guess' : ''}>
       {light.description}{sunset && `, sunset ${sunset}`}
     </small>

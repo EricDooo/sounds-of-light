@@ -1,4 +1,4 @@
-import { simplifyRoute, type Place } from './geography.ts'
+import { contains, simplifyRoute, type Bounds, type Place } from './geography.ts'
 import {
   boatAt,
   listeningPlace,
@@ -7,13 +7,14 @@ import {
   voicesAt,
   wholeSong,
 } from './hearing.ts'
-import { ALL_LIGHTS, COASTS, type CoastId } from './lights/coasts.ts'
 import type { Light } from './lights/light.ts'
+import { allLights, lightsIn, placeOf } from './lights/world.ts'
 import type { Voice } from './music/composer.ts'
 import type { Instrument } from './music/instruments.ts'
 import { speedOf } from './music/light-clock.ts'
 import { midiFile } from './music/midi.ts'
 import { Player } from './music/player.ts'
+import { DESTINATIONS, viewOf, type DestinationId } from './places.ts'
 import { savedSongs, storeSongs, type SavedSong } from './saved-songs.ts'
 import { readSong, writeSong } from './sharing.ts'
 import {
@@ -21,6 +22,7 @@ import {
   MOST_LIGHTS,
   ROUTE_POINTS,
   starterSong,
+  whereIs,
   type Mode,
   type Song,
 } from './song.ts'
@@ -29,13 +31,18 @@ import {
 export class Studio {
   song = $state<Song>(starterSong())
   isPlaying = $state(false)
+  /** Whether the lights have arrived. Until then there is nothing to play. */
+  isReady = $state(false)
+  /** Where the map should go. */
+  destination = $state.raw<Bounds>(DESTINATIONS.scotland.bounds as Bounds)
+  /** What the map shows. It is moved around freely, so this is often somewhere else. */
+  shown = $state.raw<Bounds>(DESTINATIONS.scotland.bounds as Bounds)
   saved = $state<SavedSong[]>([])
   /** The lights in the list beside the map. */
   listed = $state.raw<Light[]>([])
   /** The lights that were there before "Clear" or "Surprise me", to be able to go back. */
   private before = $state<string[] | null>(null)
 
-  readonly coast = $derived(COASTS[this.song.coast])
   readonly isFull = $derived(this.song.picked.length >= MOST_LIGHTS)
   readonly canUndo = $derived(this.before !== null)
   readonly entrances = $derived(
@@ -48,10 +55,6 @@ export class Studio {
     (from, to) => notesBetween(this.song, this.entrances, from, to),
     speedOf(this.song.beatsPerMinute),
   )
-
-  constructor() {
-    this.hear() // so that the list is there before the map is
-  }
 
   /** Light seconds since the song started. The lights also blink when nothing plays. */
   get time() {
@@ -90,7 +93,9 @@ export class Studio {
   // The whole song
 
   open(song: Song) {
+    this.isReady = true
     this.song = song
+    this.destination = whereIs(song)
     this.before = null
     this.player.setSpeed(speedOf(song.beatsPerMinute))
     this.player.setFog(song.fog / 100)
@@ -109,15 +114,25 @@ export class Studio {
 
   setMode(mode: Mode) {
     this.song.mode = mode
+    if (mode === 'listen') this.bringRingIntoView()
+    if (mode === 'sail' && !this.song.route.some((place) => contains(this.shown, place))) {
+      this.destination = whereIs(this.song)
+    }
     this.hear()
   }
 
-  /** Goes to another coast. Lights that were picked stay in the song, so a song can have lights of both. */
-  visit(coast: CoastId) {
-    const { ring, route } = starterSong(coast)
-    this.song.coast = coast
+  private bringRingIntoView() {
+    if (contains(this.shown, this.song.ring.place)) return
+    const strongest = lightsIn(this.shown)[0]
+    if (strongest) this.song.ring.place = placeOf(strongest)
+  }
+
+  /** Goes to another coast, together with the ring and the boat. Lights that were picked stay in the song. */
+  visit(id: DestinationId) {
+    const { ring, route } = starterSong(id)
     this.song.ring.place = ring.place
     this.song.route = route
+    this.destination = [...DESTINATIONS[id].bounds] as Bounds // a new one, or going back to it does nothing
   }
 
   setRoute(route: Place[]) {
@@ -136,6 +151,15 @@ export class Studio {
     if (this.isPicked(id)) this.song.picked = this.song.picked.filter((other) => other !== id)
     else if (this.isFull) return false
     else this.song.picked.push(id)
+    this.hear()
+    return true
+  }
+
+  /** Adds a light that was looked up by its name, and goes there. */
+  add(light: Light): boolean {
+    if (!this.pick(light.id)) return false
+    if (light.kind === 'airport') this.song.airports = true
+    if (!contains(this.shown, placeOf(light))) this.destination = [...viewOf([placeOf(light)])]
     return true
   }
 
@@ -146,8 +170,9 @@ export class Studio {
     this.setMode('choose')
   }
 
+  /** Mixes some of the lights on the map. */
   surprise() {
-    const shuffled = [...this.coast.lights].sort(() => Math.random() - 0.5)
+    const shuffled = lightsIn(this.shown).sort(() => Math.random() - 0.5)
     this.replacePicked(balancedMix(shuffled))
   }
 
@@ -158,11 +183,13 @@ export class Studio {
   undo() {
     if (this.before) this.song.picked = this.before
     this.before = null
+    this.hear()
   }
 
   private replacePicked(picked: string[]) {
     this.before = this.song.picked
     this.song.picked = picked
+    this.hear()
   }
 
   // Changing single lights
@@ -219,10 +246,14 @@ export class Studio {
   }
 }
 
-/** For finding a light by its name, whatever coast it is on. */
+/** For finding a light anywhere in the world. Names that start with the words come first. */
 export function lightsNamed(words: string): Light[] {
   const wanted = plain(words)
-  return wanted ? ALL_LIGHTS.filter((light) => plain(light.name).includes(wanted)) : []
+  if (!wanted) return []
+  const found = allLights()
+    .map((light) => ({ light, at: plain(light.name).indexOf(wanted) }))
+    .filter(({ at, light }) => at >= 0 && !light.name.startsWith('Near '))
+  return found.sort((a, b) => Number(a.at > 0) - Number(b.at > 0)).map(({ light }) => light)
 }
 
 /** Without capitals and accents, so that "ile" finds "Île". */

@@ -1,16 +1,18 @@
 import type { Colour } from './light.ts'
 
-/** What `tools/build-data.ts` writes and `coasts.ts` reads. Rows are lists instead of objects to keep the files small. */
-export interface CoastFile {
+/** What `tools/build-data.ts` writes and `world.ts` reads. Rows are lists instead of objects to keep the file small. */
+export interface WorldFile {
+  countries: string[]
+  /** The ones that can be seen from furthest away come first. */
   lights: LightRow[]
   beacons: BeaconRow[]
-  /** The outline of each piece of land: longitude, latitude, longitude, latitude and so on. */
-  land: number[][]
 }
 
 export type LightRow = [
   id: string,
   name: string,
+  /** Where its name is in the list of countries. */
+  country: number,
   longitude: number,
   latitude: number,
   colour: Colour,
@@ -29,6 +31,7 @@ export type BeaconRow = [
   id: string,
   code: string,
   name: string,
+  country: number,
   longitude: number,
   latitude: number,
 ]

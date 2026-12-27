@@ -5,40 +5,42 @@
   import PlayBar from '#lib/components/PlayBar.svelte'
   import SeaMap from '#lib/components/SeaMap.svelte'
   import SongShelf from '#lib/components/SongShelf.svelte'
-  import { ALL_COASTS } from '#lib/lights/coasts.ts'
+  import { downloadWorld, WORLD_FILES } from '#lib/lights/download.ts'
+  import { DESTINATIONS, isDestination, WHOLE_WORLD } from '#lib/places.ts'
   import { latestSong, rememberLatest } from '#lib/saved-songs.ts'
   import { readSong, writeSong } from '#lib/sharing.ts'
-  import { MOST_LIGHTS } from '#lib/song.ts'
+  import { MOST_LIGHTS, starterSong } from '#lib/song.ts'
   import { Studio } from '#lib/studio.svelte.ts'
 
   const HINTS = {
-    listen: 'Drag the ring along the coast to hear the lights inside it.',
+    listen: 'Drag the ring, or tap a coast, to hear the lights there.',
     choose: 'Tap lighthouses to add them to your song.',
     sail: 'Draw a route on the sea. The boat hears each light as it passes.',
   }
   const FULL = `Your song is full at ${MOST_LIGHTS} lights. Tap one to take it out.`
+  const FAILED = "The lights didn't arrive. Reload the page to try again."
   const REMEMBER_AFTER = 400 // milliseconds
 
   const studio = new Studio()
   let map: SeaMap
-  let isReady = $state(false)
+  let hasFailed = $state(false)
   let triedToOverfill = $state(false)
-  const hint = $derived(
-    triedToOverfill && studio.isFull && studio.song.mode === 'choose'
-      ? FULL
-      : HINTS[studio.song.mode],
-  )
+  const hint = $derived.by(() => {
+    if (hasFailed) return FAILED
+    const { mode } = studio.song
+    return triedToOverfill && studio.isFull && mode === 'choose' ? FULL : HINTS[mode]
+  })
 
   onMount(() => {
     studio.loadSaved()
-    const song = readSong(location.hash) ?? latestSong()
-    if (song) studio.open(song)
-    isReady = true
+    downloadWorld()
+      .then(() => studio.open(readSong(location.hash) ?? latestSong() ?? starterSong()))
+      .catch(() => (hasFailed = true))
     return () => studio.stop()
   })
 
   $effect(() => {
-    if (!isReady) return
+    if (!studio.isReady) return
     const song = $state.snapshot(studio.song)
     const timer = setTimeout(() => {
       rememberLatest(song)
@@ -56,6 +58,14 @@
     if (song) studio.open(song)
   }
 
+  /** The menu only takes the map somewhere, so it goes back to "Go to" afterwards. */
+  function goTo(event: Event & { currentTarget: HTMLSelectElement }) {
+    const { value } = event.currentTarget
+    if (isDestination(value)) studio.visit(value)
+    else studio.destination = [...WHOLE_WORLD]
+    event.currentTarget.value = ''
+  }
+
   function pressKey(event: KeyboardEvent) {
     const isOnControl =
       event.target instanceof Element && event.target.closest('button, input, select, summary')
@@ -69,8 +79,11 @@
   <title>Sounds of Light: make music from real lighthouses</title>
   <meta
     name="description"
-    content="Every lighthouse flashes in its own pattern. Choose some, listen in to a stretch of coast, or sail past them, and hear the patterns become music."
+    content="Every lighthouse flashes in its own pattern. Choose from thousands around the world, listen in to a stretch of coast, or sail past them, and hear the patterns become music."
   />
+  {#each WORLD_FILES as file (file)}
+    <link rel="preload" href={file} as="fetch" crossorigin="anonymous" />
+  {/each}
   <link rel="canonical" href="https://ericdoo.com/soundsoflight/" />
 </svelte:head>
 
@@ -84,12 +97,10 @@
       <p aria-live="polite">{hint}</p>
     </header>
     <div class="corner">
-      <select
-        aria-label="Coast"
-        value={studio.song.coast}
-        onchange={(event) => studio.visit(event.currentTarget.value as typeof studio.song.coast)}
-      >
-        {#each ALL_COASTS as { id, name } (id)}
+      <select aria-label="Go to a coast" value="" onchange={goTo}>
+        <option value="" disabled>Go to</option>
+        <option value="world">Whole world</option>
+        {#each Object.entries(DESTINATIONS) as [id, { name }] (id)}
           <option value={id}>{name}</option>
         {/each}
       </select>
@@ -159,6 +170,10 @@
     display: grid;
     gap: 6px;
     justify-items: end;
+  }
+
+  .corner select {
+    width: 92px; /* or it would be as wide as its longest coast, over the title */
   }
 
   .corner button {

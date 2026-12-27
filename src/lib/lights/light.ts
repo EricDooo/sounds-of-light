@@ -1,8 +1,8 @@
 import type { Instrument } from '../music/instruments.ts'
 import { inWords } from './chart.ts'
-import type { BeaconRow, LightRow } from './coast-file.ts'
 import { morsePattern, toMorse } from './morse.ts'
 import { fromDurations, onTheBeat, STEP, type Pattern } from './pattern.ts'
+import type { BeaconRow, LightRow } from './world-file.ts'
 
 export type Colour = 'white' | 'red' | 'green' | 'yellow'
 
@@ -11,6 +11,7 @@ export interface Light {
   id: string
   kind: 'lighthouse' | 'airport'
   name: string
+  country: string
   /** The pattern in plain words. */
   description: string
   longitude: number
@@ -34,10 +35,11 @@ export interface Light {
 
 const KM_PER_NAUTICAL_MILE = 1.852
 
-export function lighthouse(row: LightRow): Light {
+export function lighthouse(row: LightRow, countries: string[]): Light {
   const [
     id,
     name,
+    country,
     longitude,
     latitude,
     colour,
@@ -53,6 +55,7 @@ export function lighthouse(row: LightRow): Light {
     id,
     kind: 'lighthouse',
     name,
+    country: countries[country]!,
     description: inWords({ character, group }, pattern.flashes.length, pattern.length),
     longitude,
     latitude,
@@ -68,12 +71,14 @@ export function lighthouse(row: LightRow): Light {
   }
 }
 
-export function airport([id, code, name, longitude, latitude]: BeaconRow): Light {
+export function airport(row: BeaconRow, countries: string[]): Light {
+  const [id, code, name, country, longitude, latitude] = row
   const pattern = morsePattern(code)
   return {
     id,
     kind: 'airport',
     name: `${name} (${code})`,
+    country: countries[country]!,
     description: `airport beacon, ${toMorse(code)}`,
     longitude,
     latitude,

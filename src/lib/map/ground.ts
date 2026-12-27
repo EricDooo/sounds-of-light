@@ -1,47 +1,50 @@
-import type { Coast } from '../lights/coasts.ts'
+import { allLand } from '../lights/world.ts'
 import { LAND, SEA, SEA_NAME, SHALLOWS, SHORE } from './colours.ts'
-import { stretchedOutline, type View } from './view.ts'
+import { landInView, prepareLand } from './land-painter.ts'
+import { WATERS } from './seas.ts'
+import type { View } from './view.ts'
 
 const NARROW = 600 // pixels
+/** From this many pixels for each degree, the shallows have their full width. */
+const CLOSE = 90
+/** With fewer than this, they can't be seen, and painting them around so much land takes long. */
+const FAR = 30
 
-const outlines = new Map<string, Path2D>()
+let shapes: ReturnType<typeof prepareLand> = []
 
 /** Paints the sea, the land and the names of the waters. Only needed when the map moves. */
-export function paintGround(
-  context: CanvasRenderingContext2D,
-  view: View,
-  coast: Coast,
-  pixelRatio: number,
-) {
+export function paintGround(context: CanvasRenderingContext2D, view: View, pixelRatio: number) {
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
   context.fillStyle = SEA
   context.fillRect(0, 0, view.width, view.height)
 
-  const land = outlines.get(coast.id) ?? stretchedOutline(coast.land)
-  outlines.set(coast.id, land)
-  const pixel = view.applyTo(context, pixelRatio)
+  if (!shapes.length) shapes = prepareLand(allLand())
+  const land = landInView(shapes, view)
+  const closeness = Math.min(1, Math.max(0.15, view.pixelsPerDegree / CLOSE))
   context.lineJoin = 'round'
-  for (const { width, colour } of SHALLOWS) {
-    context.lineWidth = width * pixel
+  for (const { width, colour } of view.pixelsPerDegree > FAR ? SHALLOWS : []) {
+    context.lineWidth = width * closeness
     context.strokeStyle = colour
     context.stroke(land)
   }
   context.fillStyle = LAND
-  context.fill(land)
-  context.lineWidth = 1.2 * pixel
+  context.fill(land, 'evenodd') // an outline inside another one is a lake
+  context.lineWidth = Math.max(0.6, 1.2 * closeness)
   context.strokeStyle = SHORE
   context.stroke(land)
-
-  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
-  const isCrowded = view.width < NARROW && !view.isZoomedIn
-  if (!isCrowded) nameTheWaters(context, view, coast)
+  nameTheWaters(context, view)
 }
 
-function nameTheWaters(context: CanvasRenderingContext2D, view: View, coast: Coast) {
+function nameTheWaters(context: CanvasRenderingContext2D, view: View) {
+  const isNarrow = view.width < NARROW
   context.fillStyle = SEA_NAME
   context.textAlign = 'center'
-  context.font = `italic 500 ${view.width < NARROW ? 14 : 17}px 'Alegreya Sans', Candara, sans-serif`
-  for (const [name, longitude, latitude] of coast.seas) {
-    context.fillText(name, ...view.toScreen([longitude, latitude]))
+  context.font = `italic 500 ${isNarrow ? 14 : 17}px 'Alegreya Sans', Candara, sans-serif`
+  for (const { name, longitude, latitude, from, to } of WATERS) {
+    // A narrow window shows the same coast with fewer pixels, where the names would be in the way.
+    const scale = view.pixelsPerDegree * (isNarrow ? 0.6 : 1)
+    if (scale >= from && scale <= to) {
+      context.fillText(name, ...view.toScreen([longitude, latitude]))
+    }
   }
 }

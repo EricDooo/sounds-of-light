@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { COASTS } from '../src/lib/lights/coasts.ts'
 import {
   notesBetween,
   sunsetEntrances,
@@ -7,11 +6,13 @@ import {
   voicesAt,
   wholeSong,
 } from '../src/lib/hearing.ts'
+import { allLights } from '../src/lib/lights/world.ts'
 import { MOODS, nearestInChord, type Mood } from '../src/lib/music/harmony.ts'
 import { INSTRUMENTS } from '../src/lib/music/instruments.ts'
 import { LightClock } from '../src/lib/music/light-clock.ts'
 import { midiFile } from '../src/lib/music/midi.ts'
 import { MOST_LIGHTS, starterSong, type Song } from '../src/lib/song.ts'
+import './open-world.ts'
 
 const ALWAYS_ON = new Map<string, number>()
 const song = (changes: Partial<Song> = {}): Song => ({ ...starterSong(), ...changes })
@@ -74,6 +75,16 @@ describe('listening', () => {
     expect(airports({ ...glasgow, airports: true })).toHaveLength(2)
   })
 
+  test('lights far apart are heard on both sides, and neighbours close to the middle', () => {
+    const pans = (picked: string[]) =>
+      voicesAt(song({ mode: 'choose', picked }), 0, ALWAYS_ON).map((voice) => voice.pan)
+    const [chile, japan] = ['Chile', 'Japan'].map((name) => {
+      return allLights().find((light) => light.country === name)!
+    })
+    expect(pans([chile!.id, japan!.id])).toEqual([-0.8, 0.8])
+    expect(pans([chile!.id])).toEqual([0])
+  })
+
   test('the boat hears different lights along the way and comes back', () => {
     const trip = song({ mode: 'sail' })
     const length = tripLength(trip.route)
@@ -111,7 +122,7 @@ describe('the clock', () => {
 describe('MIDI files', () => {
   test('a file has a track for the tempo and one for each light, and every note ends', () => {
     const choose = song({ mode: 'choose', airports: true })
-    choose.picked.push(COASTS.scotland.lights.find((light) => light.kind === 'airport')!.id)
+    choose.picked.push(allLights().find((light) => light.kind === 'airport')!.id)
     const notes = wholeSong(choose, ALWAYS_ON)
     const file = readMidi(midiFile(notes, 90, 'Tést'))
     expect(file.tracks).toHaveLength(1 + choose.picked.length)

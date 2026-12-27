@@ -1,7 +1,7 @@
 import { distanceKm, placeAlong, routeLength, type Place } from './geography.ts'
-import { COASTS, coastOf, lightById } from './lights/coasts.ts'
 import type { Light } from './lights/light.ts'
 import { sunsetAt } from './lights/sunset.ts'
+import { lightById, lightsAround } from './lights/world.ts'
 import { compose, type Note, type Voice } from './music/composer.ts'
 import { instrumentOf, MOST_LIGHTS, volumeOf, type Song } from './song.ts'
 
@@ -11,6 +11,8 @@ const SONG_LENGTH = 32 * BAR
 const SUNSET_LENGTH = 12 * BAR
 const PICKED_LOUDNESS = 0.85
 const WIDEST_PAN = 0.8
+/** Lights closer together than this, in degrees, aren't spread all the way from left to right. */
+const NARROWEST_SPREAD = 3
 /** Beacons play much more often than lights, so only the nearest ones join in. */
 const MOST_BEACONS = 2
 
@@ -76,32 +78,27 @@ export function sunsetEntrances(picked: string[], date: Date): Entrances {
   )
 }
 
+/** All equally loud. The one furthest west is heard on the left, and the one furthest east on the right. */
 function pickedVoices(song: Song, entrances: Entrances): Voice[] {
-  return song.picked
-    .map(lightById)
-    .filter((light) => light !== undefined)
-    .map((light) => {
-      const [west, , east] = coastOf(light).bounds
-      const middle = (west + east) / 2
-      return {
-        light,
-        instrument: instrumentOf(song, light),
-        loudness: PICKED_LOUDNESS,
-        pan: panned((light.longitude - middle) / (east - middle)),
-        entrance: entrances.get(light.id) ?? 0,
-      }
-    })
+  const lights = song.picked.map(lightById).filter((light) => light !== undefined)
+  const longitudes = lights.map((light) => light.longitude)
+  const [west, east] = [Math.min(...longitudes), Math.max(...longitudes)]
+  const middle = (west + east) / 2
+  const half = Math.max(NARROWEST_SPREAD, east - west) / 2
+  return lights.map((light) => ({
+    light,
+    instrument: instrumentOf(song, light),
+    loudness: PICKED_LOUDNESS,
+    pan: panned((light.longitude - middle) / half),
+    entrance: entrances.get(light.id) ?? 0,
+  }))
 }
 
 /** The nearest lights are the loudest, and lights to the left are heard on the left. */
 function ringVoices(song: Song, time: number): Voice[] {
   const ear = listeningPlace(song, time)
   const { radius } = song.ring
-  const inRing = COASTS[song.coast].lights
-    .map((light) => ({ light, distance: distanceKm(ear, [light.longitude, light.latitude]) }))
-    .filter(({ distance }) => distance < radius)
-    .sort((a, b) => a.distance - b.distance)
-
+  const inRing = lightsAround(ear, radius)
   const lighthouses = inRing
     .filter(({ light }) => light.kind === 'lighthouse')
     .slice(0, MOST_LIGHTS)

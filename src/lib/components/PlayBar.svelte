@@ -14,7 +14,9 @@
 </script>
 
 <div class="bar">
-  <button class="play" onclick={() => studio.toggle()}>{studio.isPlaying ? 'Stop' : 'Play'}</button>
+  <button class="play" disabled={!studio.isReady} onclick={() => studio.toggle()}>
+    {studio.isPlaying ? 'Stop' : 'Play'}
+  </button>
 
   <fieldset>
     <legend>How to listen</legend>
@@ -100,7 +102,7 @@
     font-weight: 800;
   }
 
-  .play:hover {
+  .play:hover:not(:disabled) {
     background: #ff86ba;
   }
 
