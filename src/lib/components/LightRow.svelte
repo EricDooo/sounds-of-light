@@ -1,5 +1,6 @@
 <script lang="ts">
   import { slide } from 'svelte/transition'
+  import { asksAbout } from '../asking.svelte.ts'
   import { everyFrame } from '../every-frame.ts'
   import type { Light } from '../lights/light.ts'
   import { sunsetAt } from '../lights/sunset.ts'
@@ -46,7 +47,7 @@
   }
 </script>
 
-<li class:muted={isMuted}>
+<li class:muted={isMuted} {@attach asksAbout(light)}>
   <button class="lane" aria-expanded={isOpen} onclick={() => (isOpen = !isOpen)}>
     <canvas bind:this={canvas} bind:clientWidth={width} bind:clientHeight={height}></canvas>
     <b>{light.name}</b>

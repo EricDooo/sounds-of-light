@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
+  import { asking, stopAsking } from '../asking.svelte.ts'
   import { everyFrame } from '../every-frame.ts'
   import type { Place } from '../geography.ts'
   import type { Light } from '../lights/light.ts'
@@ -9,7 +10,6 @@
   import { View } from '../map/view.ts'
   import { LOOKS } from '../looks.ts'
   import type { Studio } from '../studio.svelte.ts'
-  import LightCard from './LightCard.svelte'
 
   let { studio, onfull }: { studio: Studio; onfull: () => void } = $props()
 
@@ -46,9 +46,6 @@
   let isMovingMap = $state(false)
   let pressedAt: [number, number] = [0, 0]
   let pointedAt = $state.raw<Light | null>(null)
-  /** The light that someone wants to know more about, and where it is on the map. */
-  let asked = $state.raw<{ light: Light; at: [number, number] } | null>(null)
-  let room = $state.raw({ width: 0, height: 0 })
 
   const visibleLights = $derived.by(() => {
     if (!studio.isReady) return []
@@ -123,8 +120,6 @@
     pixelRatio = Math.min(2, devicePixelRatio || 1)
     view.width = width
     view.height = height
-    room = { width, height }
-    asked = null
     for (const canvas of [ground, sky]) {
       canvas.width = width * pixelRatio
       canvas.height = height * pixelRatio
@@ -135,7 +130,7 @@
   }
 
   function goToDestination() {
-    asked = null
+    stopAsking()
     const isNarrow = view.width < 600
     view.fit(studio.destination, { top: isNarrow ? 84 : 24, bottom: isNarrow ? 8 : 24, side: 10 })
     studio.shown = view.bounds // right away, since nothing is painted while the page is in the background
@@ -151,7 +146,7 @@
 
   export function zoom(factor: number, x?: number, y?: number) {
     view.zoom(factor, x, y)
-    asked = null
+    stopAsking()
     hasMoved = true
     isGroundReady = false
   }
@@ -176,7 +171,6 @@
 
   function press(event: PointerEvent) {
     sky.setPointerCapture(event.pointerId)
-    asked = null
     const point = pointOf(event)
     fingers.set(event.pointerId, point)
     if (fingers.size === 2) drag = { kind: 'pinch', ...pinchOf() }
@@ -267,7 +261,10 @@
 
   function ask(x: number, y: number) {
     const light = lightNear([x, y], NEAR_MOUSE)
-    if (light) asked = { light, at: view.toScreen(placeOf(light)) }
+    if (!light) return
+    const within = sky.getBoundingClientRect()
+    const [left, top] = view.toScreen(placeOf(light))
+    asking.now = { light, at: [within.left + left, within.top + top], within }
   }
 
   function tap(x: number, y: number) {
@@ -324,9 +321,6 @@
     onwheel={turnWheel}
     onkeydown={pressKey}
   ></canvas>
-  {#if asked}
-    <LightCard {studio} {...asked} {room} onclose={() => (asked = null)} />
-  {/if}
 </div>
 
 <style>

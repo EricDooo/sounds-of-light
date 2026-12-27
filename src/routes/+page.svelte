@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import Explanation from '#lib/components/Explanation.svelte'
   import GenreCrate from '#lib/components/GenreCrate.svelte'
+  import LightCard from '#lib/components/LightCard.svelte'
   import LightList from '#lib/components/LightList.svelte'
   import Mix from '#lib/components/Mix.svelte'
   import ModeTabs from '#lib/components/ModeTabs.svelte'
@@ -152,6 +153,7 @@
   </footer>
 
   <Explanation />
+  <LightCard {studio} />
 </main>
 
 <style>

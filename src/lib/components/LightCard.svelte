@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { asking, stopAsking } from '../asking.svelte.ts'
   import type { Light } from '../lights/light.ts'
   import { colourOf } from '../map/colours.ts'
   import { arrangementOf } from '../music/genres.ts'
@@ -6,31 +7,40 @@
   import { instrumentOf } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
 
-  interface Props {
-    studio: Studio
-    light: Light
-    /** Where the light is on the map, and how big the map is, in pixels. */
-    at: [x: number, y: number]
-    room: { width: number; height: number }
-    onclose: () => void
-  }
-  let { studio, light, at, room, onclose }: Props = $props()
+  let { studio }: { studio: Studio } = $props()
 
+  const light = $derived(asking.now?.light)
   const GAP = 14 // pixels
+  let card = $state<HTMLElement>()
   let width = $state(0)
   let height = $state(0)
 
-  /** Beside the light, on the side with room, and never over the edge of the map. */
+  /** Beside the place where someone asked, on the side with room. */
   const place = $derived.by(() => {
+    if (!asking.now) return ''
+    const { at, within } = asking.now
     const [x, y] = at
     const right = x + GAP
-    const left = right + width < room.width ? right : Math.max(GAP, x - GAP - width)
-    const top = Math.max(GAP, Math.min(y - 24, room.height - height - GAP))
+    const left = right + width < within.right ? right : Math.max(within.left + GAP, x - GAP - width)
+    const top = Math.max(within.top + GAP, Math.min(y - 24, within.bottom - height - GAP))
     return `left: ${left}px; top: ${top}px`
   })
 
-  const sound = $derived(nameOf(instrumentOf(studio.song, light), arrangementOf(studio.song)))
-  const facts = $derived.by((): [string, string][] => {
+  // Anything else that is pressed or scrolled puts the card away.
+  $effect(() => {
+    const putAway = (event: Event) => {
+      if (!card?.contains(event.target as Node)) stopAsking()
+    }
+    addEventListener('pointerdown', putAway, true)
+    addEventListener('scroll', putAway, true)
+    return () => {
+      removeEventListener('pointerdown', putAway, true)
+      removeEventListener('scroll', putAway, true)
+    }
+  })
+
+  function factsOf(light: Light): [string, string][] {
+    const sound = nameOf(instrumentOf(studio.song, light), arrangementOf(studio.song))
     const plays: [string, string] = ['Plays', sound]
     const position: [string, string] = ['Position', inDegrees(light)]
     // How far a beacon can be seen isn't on any list.
@@ -43,7 +53,7 @@
       plays,
       position,
     ]
-  })
+  }
 
   const sentence = (text: string) => text[0]!.toUpperCase() + text.slice(1)
 
@@ -54,33 +64,39 @@
   }
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && onclose()} />
+<svelte:window
+  onresize={stopAsking}
+  onkeydown={(event) => event.key === 'Escape' && stopAsking()}
+/>
 
-<section
-  aria-label={light.name}
-  aria-live="polite"
-  style={place}
-  bind:offsetWidth={width}
-  bind:offsetHeight={height}
->
-  <button aria-label="Close" onclick={onclose}>×</button>
-  <h2><i style:background={colourOf(light)}></i>{light.name}</h2>
-  <p>{light.kind === 'airport' ? 'Airport' : 'Lighthouse'}, {light.country}</p>
-  <dl>
-    {#each facts as [name, value] (name)}
-      <dt>{name}</dt>
-      <dd>{value}</dd>
-    {/each}
-  </dl>
-  {#if light.isGuess}
-    <p>The chart only gives the pattern, so the length of each flash is a guess.</p>
-  {/if}
-</section>
+{#if light}
+  <section
+    bind:this={card}
+    aria-label={light.name}
+    aria-live="polite"
+    style={place}
+    bind:offsetWidth={width}
+    bind:offsetHeight={height}
+  >
+    <button aria-label="Close" onclick={stopAsking}>×</button>
+    <h2><i style:background={colourOf(light)}></i>{light.name}</h2>
+    <p>{light.kind === 'airport' ? 'Airport' : 'Lighthouse'}, {light.country}</p>
+    <dl>
+      {#each factsOf(light) as [name, value] (name)}
+        <dt>{name}</dt>
+        <dd>{value}</dd>
+      {/each}
+    </dl>
+    {#if light.isGuess}
+      <p>The chart only gives the pattern, so the length of each flash is a guess.</p>
+    {/if}
+  </section>
+{/if}
 
 <style>
   section {
-    position: absolute;
-    z-index: 1;
+    position: fixed;
+    z-index: 3;
     width: 280px;
     max-width: calc(100% - 28px);
     padding: 12px 16px 14px;

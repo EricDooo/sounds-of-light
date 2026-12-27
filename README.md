@@ -12,7 +12,7 @@ Lives at https://ericdoo.com/soundsoflight/. Made with SvelteKit and TypeScript.
 - **Listen in:** drag a ring along the coast, from 2 to 140 km around, and hear the lights inside it
 - **Choose:** pick lights on the map or by name, from any coasts you like, and give each one an instrument and a volume
 - **Sail past:** draw a route, and a boat hears each light as it passes
-- **The map:** drag with the right or middle mouse button to move it, in every mode. A right click on a light shows its name, pattern, colour, reach and instrument
+- **The map:** drag with the right or middle mouse button to move it, in every mode. A right click on a light, on the map or in the list, shows its name, pattern, colour, reach and instrument
 - **Go to:** twelve coasts with a boat trip ready to play, or the whole world
 - **Start at sunset:** the chosen lights come on one by one, in the order it gets dark there tonight
 - **Max lights:** how many can play at once, from 1 to 100. Usually it is 12

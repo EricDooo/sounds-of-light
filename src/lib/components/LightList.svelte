@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { asksAbout } from '../asking.svelte.ts'
   import { explain } from '../explaining.svelte.ts'
   import type { Light } from '../lights/light.ts'
   import { AIRPORTS, LIGHTS, RING_SIZES } from '../song.ts'
@@ -109,7 +110,7 @@
   {#if wanted.trim()}
     <ul class="found">
       {#each found as light (light.id)}
-        <li>
+        <li {@attach asksAbout(light)}>
           <button onclick={() => add(light)}>
             {light.name}<small>{light.country}</small>
           </button>
