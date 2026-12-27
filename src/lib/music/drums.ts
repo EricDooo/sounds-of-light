@@ -70,9 +70,108 @@ export const KITS = {
     snare: noise('bandpass', 2800, 0.12, 1.5),
     hat: noise('highpass', 9000, 0.03, 0.3),
   },
+  /** Jazz drums, played with brushes. The hat is a large cymbal. */
+  brushes: {
+    ...SOFT,
+    kick: kick({ from: 110, to: 48, drop: 0.08, ring: 0.22, level: 0.5 }),
+    snare: noise('bandpass', 3600, 0.2, 0.5),
+    hat(hit) {
+      hiss(hit, filter(hit, 'highpass', 8200), 0.34)
+      tone(hit, 'triangle', 3900, 0.2, fading(hit, 0.3, 0.2))
+      ringOut(hit, 0.16, 0.34)
+    },
+  },
+  rock: {
+    ...SOFT,
+    kick: kick({ from: 170, to: 50, drop: 0.07, ring: 0.26, level: 0.85, click: 0.45 }),
+    snare: snare({ tone: 185, body: 0.7, bright: 2300, ring: 0.26, level: 0.58 }),
+    hat: noise('highpass', 6500, 0.06, 0.27),
+    open: noise('highpass', 5800, 0.34, 0.16),
+  },
+  /** The rim is a pair of claves, the tom a conga, the open hat a cowbell and the snare a timbale. */
+  latin: {
+    ...SOFT,
+    kick: kick({ from: 140, to: 50, drop: 0.08, ring: 0.28, level: 0.75 }),
+    snare: snare({ tone: 400, body: 0.9, bright: 4200, ring: 0.16, level: 0.38 }),
+    rim: ping([2450], 0.08, 0.3),
+    tom(hit) {
+      tone(hit, 'sine', 370, 0.22).frequency.exponentialRampToValueAtTime(290, hit.when + 0.05)
+      hiss(hit, filter(hit, 'bandpass', 1500, fading(hit, 0.35, 0.03)), 0.04)
+      ringOut(hit, 0.48, 0.22)
+    },
+    hat: noise('bandpass', 5200, 0.07, 0.6),
+    open: ping([560, 845], 0.22, 0.17),
+  },
+  /** Very large and slow. */
+  giant: {
+    ...SOFT,
+    kick: kick({ from: 190, to: 44, drop: 0.07, ring: 0.42, level: 1, click: 0.5 }),
+    snare: snare({ tone: 200, body: 0.9, bright: 1700, ring: 0.34, level: 0.75 }),
+    clap: noise('bandpass', 1500, 0.26, 1.6),
+  },
+  /** The clap is a snap of the fingers. */
+  silk: {
+    ...SOFT,
+    kick: kick({ from: 130, to: 46, drop: 0.1, ring: 0.4, level: 0.85 }),
+    snare: snare({ tone: 210, body: 0.5, bright: 3000, ring: 0.16, level: 0.44 }),
+    clap: noise('bandpass', 2300, 0.07, 1.7),
+  },
+  /** A snare that rattles along like a train. */
+  train: {
+    ...SOFT,
+    kick: kick({ from: 130, to: 52, drop: 0.06, ring: 0.18, level: 0.7 }),
+    snare: noise('bandpass', 2500, 0.09, 0.85),
+  },
+  /** The kick and the tom are kettledrums, the hat is a triangle. */
+  orchestra: {
+    ...SOFT,
+    kick: kettledrum(98),
+    snare: snare({ tone: 230, body: 0.35, bright: 3600, ring: 0.14, level: 0.34 }),
+    tom: kettledrum(147),
+    hat: ping([4180, 6350], 0.5, 0.05),
+    crash: noise('highpass', 3600, 2.1, 0.16),
+  },
+  /** On board: boots on the planks, clapping hands, a block of wood, a hand drum and chains. */
+  deck: {
+    ...SOFT,
+    kick: kick({ from: 125, to: 62, drop: 0.05, ring: 0.17, level: 0.9, click: 0.5 }),
+    clap: noise('bandpass', 1300, 0.12, 1.2),
+    rim: ping([840, 1260], 0.07, 0.4),
+    tom(hit) {
+      tone(hit, 'sine', 165, 0.26).frequency.exponentialRampToValueAtTime(92, hit.when + 0.1)
+      ringOut(hit, 0.7, 0.26)
+    },
+    shaker: noise('bandpass', 8200, 0.12, 0.5),
+  },
 } satisfies Record<string, Drums>
 
 export type Kit = keyof typeof KITS
+
+const USUAL_NAMES: Record<Drum, string> = {
+  kick: 'Kick',
+  snare: 'Snare',
+  clap: 'Clap',
+  rim: 'Rim',
+  tom: 'Tom',
+  hat: 'Hi-hat',
+  open: 'Open hi-hat',
+  crash: 'Crash',
+  shaker: 'Shaker',
+}
+
+/** What is hit instead in some kits. */
+const OTHER_NAMES: Partial<Record<Kit, Partial<Record<Drum, string>>>> = {
+  brushes: { snare: 'Brushes', hat: 'Cymbal' },
+  latin: { snare: 'Timbale', rim: 'Claves', tom: 'Conga', hat: 'Scraper', open: 'Cowbell' },
+  silk: { clap: 'Finger snap' },
+  orchestra: { kick: 'Low kettledrum', tom: 'High kettledrum', hat: 'Triangle' },
+  deck: { kick: 'Boots', rim: 'Wood block', tom: 'Hand drum', shaker: 'Chains' },
+}
+
+export const drumNames = (kit: Kit): Record<Drum, string> => ({
+  ...USUAL_NAMES,
+  ...OTHER_NAMES[kit],
+})
 
 /** A tone that falls very fast, with a click at the start that small speakers can play too. */
 function kick(how: {
@@ -113,6 +212,23 @@ function gatedSnare(hit: Hit) {
   volume.gain.setValueAtTime(0.26 * loudness, when)
   volume.gain.linearRampToValueAtTime(0.14 * loudness, when + 0.2)
   volume.gain.linearRampToValueAtTime(0, when + 0.24)
+}
+
+function kettledrum(pitch: number) {
+  return (hit: Hit) => {
+    tone(hit, 'sine', pitch * 1.06, 1).frequency.exponentialRampToValueAtTime(pitch, hit.when + 0.1)
+    tone(hit, 'sine', pitch * 1.5, 0.5, fading(hit, 0.4, 0.5))
+    hiss(hit, filter(hit, 'lowpass', 900, fading(hit, 0.5, 0.05)), 0.06)
+    ringOut(hit, 0.62, 1)
+  }
+}
+
+/** Something small and hard that is hit, such as a cowbell. */
+function ping(pitches: number[], ring: number, loud: number) {
+  return (hit: Hit) => {
+    for (const pitch of pitches) tone(hit, 'triangle', pitch, ring)
+    ringOut(hit, loud, ring)
+  }
 }
 
 function noise(type: BiquadFilterType, frequency: number, ring: number, loud: number) {

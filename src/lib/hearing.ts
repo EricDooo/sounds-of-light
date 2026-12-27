@@ -6,7 +6,7 @@ import { bandNotes } from './music/band.ts'
 import { lightNotes, type Note, type Voice } from './music/composer.ts'
 import { arrangementOf } from './music/genres.ts'
 import { BAR } from './music/harmony.ts'
-import { asPlayed, instrumentOf, LIGHTS, picksOf, volumeOf, type Song } from './song.ts'
+import { AIRPORTS, asPlayed, instrumentOf, LIGHTS, picksOf, volumeOf, type Song } from './song.ts'
 
 const SONG_LENGTH = 32 * BAR
 /** How long it takes until every light is on, when they come on at sunset. */
@@ -15,10 +15,8 @@ const PICKED_LOUDNESS = 0.85
 const WIDEST_PAN = 0.8
 /** Lights closer together than this, in degrees, aren't spread all the way from left to right. */
 const NARROWEST_SPREAD = 3
-/** Beacons play much more often than lights, so only the nearest ones join in. */
-const MOST_BEACONS = 2
 /** With more lights than this, each one gets softer, so that all of them together don't get louder. */
-const CROWD = LIGHTS.usual + MOST_BEACONS
+const CROWD = LIGHTS.usual + AIRPORTS.usual
 
 /** When each picked light comes on, in light seconds. Empty if they are on from the start. */
 export type Entrances = Map<string, number>
@@ -112,7 +110,7 @@ function ringVoices(song: Song, time: number): Voice[] {
   const { radius } = song.ring
   const inRing = lightsAround(ear, radius)
   const lighthouses = inRing.filter(({ light }) => light.kind === 'lighthouse').slice(0, song.most)
-  const beacons = inRing.filter(({ light }) => light.kind === 'airport').slice(0, MOST_BEACONS)
+  const beacons = inRing.filter(({ light }) => light.kind === 'airport').slice(0, song.mostAirports)
   return [...lighthouses, ...(song.airports ? beacons : [])].map(({ light, distance }) => ({
     light,
     instrument: instrumentOf(song, light),

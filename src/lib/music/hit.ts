@@ -12,36 +12,55 @@ export interface Hit {
   length: number
   /** In seconds, on the clock of the audio. */
   when: number
+  /** Everything that makes a sound for this note, so that it can be stopped early. */
+  sources: AudioScheduledSourceNode[]
+  /** When the last of them stops. */
+  end: number
 }
 
 // The parts that instruments are made of
 
+/** Lets something sound from the start of the note, for `length` seconds. */
+export function play(hit: Hit, source: AudioScheduledSourceNode, length: number) {
+  source.start(hit.when)
+  source.stop(hit.when + length)
+  hit.sources.push(source)
+  hit.end = Math.max(hit.end, hit.when + length)
+}
+
 export function tone(
-  { room, volume, when }: Hit,
+  hit: Hit,
   shape: OscillatorType | PeriodicWave,
   frequency: number,
   length: number,
-  output: AudioNode = volume,
+  output: AudioNode = hit.volume,
   detune = 0,
 ): OscillatorNode {
-  const oscillator = room.audio.createOscillator()
+  const oscillator = hit.room.audio.createOscillator()
   if (shape instanceof PeriodicWave) oscillator.setPeriodicWave(shape)
   else oscillator.type = shape
-  oscillator.frequency.setValueAtTime(frequency, when)
+  oscillator.frequency.setValueAtTime(frequency, hit.when)
   oscillator.detune.value = detune
   oscillator.connect(output)
-  oscillator.start(when)
-  oscillator.stop(when + length)
+  play(hit, oscillator, length)
   return oscillator
 }
 
-export function hiss({ room, when }: Hit, output: AudioNode, length = 0.2) {
+/**
+ * Works out a value 375 times a second instead of for every sample. Nobody hears the difference in something that moves
+ * as slowly as a filter or a vibrato, and it takes the browser far less time.
+ */
+export function moveSlowly(param: AudioParam) {
+  if (param.automationRate === 'a-rate') param.automationRate = 'k-rate'
+}
+
+export function hiss(hit: Hit, output: AudioNode, length = 0.2) {
+  const { room } = hit
   const source = room.audio.createBufferSource()
   source.buffer = room.hiss
   source.loop = length > room.hiss.duration
   source.connect(output)
-  source.start(when)
-  source.stop(when + length)
+  play(hit, source, length)
 }
 
 export function filter(
@@ -52,6 +71,7 @@ export function filter(
 ) {
   const node = room.audio.createBiquadFilter()
   node.type = type
+  moveSlowly(node.frequency)
   node.frequency.setValueAtTime(Math.min(frequency, 18_000), when)
   node.connect(output)
   return node

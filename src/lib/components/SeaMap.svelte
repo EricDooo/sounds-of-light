@@ -9,12 +9,16 @@
   import { View } from '../map/view.ts'
   import { LOOKS } from '../looks.ts'
   import type { Studio } from '../studio.svelte.ts'
+  import LightCard from './LightCard.svelte'
 
   let { studio, onfull }: { studio: Studio; onfull: () => void } = $props()
 
   const TAP = 7 // pixels: a shorter drag is a tap
   const NEAR_MOUSE = 16
   const NEAR_FINGER = 24
+  const LEFT_BUTTON = 0 // also what a finger counts as
+  const MIDDLE_BUTTON = 1
+  const RIGHT_BUTTON = 2
   const ROUTE_STEP = 6 // pixels between the points of a drawn route
   /** Seen from far away, the lights would be on top of each other, so only the strongest ones are shown. */
   const MOST_SHOWN = 800
@@ -39,8 +43,12 @@
 
   const fingers = new Map<number, [number, number]>()
   let drag: Drag | null = null
+  let isMovingMap = $state(false)
   let pressedAt: [number, number] = [0, 0]
   let pointedAt = $state.raw<Light | null>(null)
+  /** The light that someone wants to know more about, and where it is on the map. */
+  let asked = $state.raw<{ light: Light; at: [number, number] } | null>(null)
+  let room = $state.raw({ width: 0, height: 0 })
 
   const visibleLights = $derived.by(() => {
     if (!studio.isReady) return []
@@ -50,13 +58,11 @@
     return studio.song.airports ? [...lighthouses, ...beacons] : lighthouses
   })
   const visibleIds = $derived(new Set(visibleLights.map((light) => light.id)))
-  const cursor = $derived(
-    pointedAt && studio.song.mode === 'choose'
-      ? 'pointer'
-      : studio.song.mode === 'sail'
-        ? 'crosshair'
-        : 'grab',
-  )
+  const cursor = $derived.by(() => {
+    if (isMovingMap) return 'grabbing'
+    if (studio.song.mode === 'sail') return 'crosshair'
+    return pointedAt && studio.song.mode === 'choose' ? 'pointer' : 'grab'
+  })
 
   onMount(() => {
     const painter = new LightPainter()
@@ -117,6 +123,8 @@
     pixelRatio = Math.min(2, devicePixelRatio || 1)
     view.width = width
     view.height = height
+    room = { width, height }
+    asked = null
     for (const canvas of [ground, sky]) {
       canvas.width = width * pixelRatio
       canvas.height = height * pixelRatio
@@ -127,6 +135,7 @@
   }
 
   function goToDestination() {
+    asked = null
     const isNarrow = view.width < 600
     view.fit(studio.destination, { top: isNarrow ? 84 : 24, bottom: isNarrow ? 8 : 24, side: 10 })
     studio.shown = view.bounds // right away, since nothing is painted while the page is in the background
@@ -142,6 +151,7 @@
 
   export function zoom(factor: number, x?: number, y?: number) {
     view.zoom(factor, x, y)
+    asked = null
     hasMoved = true
     isGroundReady = false
   }
@@ -166,13 +176,16 @@
 
   function press(event: PointerEvent) {
     sky.setPointerCapture(event.pointerId)
+    asked = null
     const point = pointOf(event)
     fingers.set(event.pointerId, point)
     if (fingers.size === 2) drag = { kind: 'pinch', ...pinchOf() }
     else {
       pressedAt = point
-      drag = dragFrom(point)
+      // The other mouse buttons always move the map, whatever the left one does.
+      drag = event.button === LEFT_BUTTON ? dragFrom(point) : { kind: 'map', last: point }
     }
+    isMovingMap = drag.kind === 'map'
   }
 
   function dragFrom([x, y]: [number, number]): Drag {
@@ -237,11 +250,24 @@
     const [x, y] = pointOf(event)
     const isTap = Math.hypot(x - pressedAt[0], y - pressedAt[1]) < TAP
     if (event.type === 'pointerup' && drag?.kind !== 'pinch') {
-      if (isTap) tap(x, y)
+      if (isTap && event.button === LEFT_BUTTON) tap(x, y)
+      else if (isTap && event.button === RIGHT_BUTTON) ask(x, y)
       else if (drag?.kind === 'route' && drag.route.length > 1) studio.setRoute(drag.route)
     }
     fingers.delete(event.pointerId)
-    if (!fingers.size) drag = null
+    if (fingers.size) return
+    drag = null
+    isMovingMap = false
+  }
+
+  /** Otherwise the middle button starts scrolling the page. */
+  function pressMouse(event: MouseEvent) {
+    if (event.button === MIDDLE_BUTTON) event.preventDefault()
+  }
+
+  function ask(x: number, y: number) {
+    const light = lightNear([x, y], NEAR_MOUSE)
+    if (light) asked = { light, at: view.toScreen(placeOf(light)) }
   }
 
   function tap(x: number, y: number) {
@@ -292,10 +318,15 @@
     onpointermove={movePointer}
     onpointerup={release}
     onpointercancel={release}
+    onmousedown={pressMouse}
+    oncontextmenu={(event) => event.preventDefault()}
     onpointerleave={() => (pointedAt = null)}
     onwheel={turnWheel}
     onkeydown={pressKey}
   ></canvas>
+  {#if asked}
+    <LightCard {studio} {...asked} {room} onclose={() => (asked = null)} />
+  {/if}
 </div>
 
 <style>

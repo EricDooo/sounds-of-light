@@ -1,7 +1,7 @@
 <script lang="ts">
   import { explain } from '../explaining.svelte.ts'
   import type { Light } from '../lights/light.ts'
-  import { LIGHTS, RING_SIZES } from '../song.ts'
+  import { AIRPORTS, LIGHTS, RING_SIZES } from '../song.ts'
   import { lightsNamed, type Studio } from '../studio.svelte.ts'
   import LightRow from './LightRow.svelte'
   import Slider from './Slider.svelte'
@@ -71,13 +71,25 @@
   <Slider
     name="Max lights"
     explanation={isChoosing
-      ? 'The most lights your song can have.'
+      ? 'The most lights your song can have. Airports count too.'
       : 'The most lights that can play at once. The ones nearest to the middle go first.'}
     min={LIGHTS.fewest}
     max={LIGHTS.most}
     value={studio.song.most}
     onchange={(most) => (studio.song.most = most)}
   />
+  {#if !isChoosing}
+    <Slider
+      name="Max airports"
+      explanation={'The most airport rhythms that can play at once.' +
+        (studio.song.airports ? '' : ' Switch on Airports to hear them.')}
+      disabled={!studio.song.airports}
+      min={AIRPORTS.fewest}
+      max={AIRPORTS.most}
+      value={studio.song.mostAirports}
+      onchange={(most) => (studio.song.mostAirports = most)}
+    />
+  {/if}
 </div>
 
 {#if isChoosing}
@@ -143,7 +155,7 @@
   }
 
   .sizes {
-    --columns: 5em minmax(0, 1fr) 4em;
+    --columns: 6em minmax(0, 1fr) 4em;
     padding: 0 18px 8px;
   }
 

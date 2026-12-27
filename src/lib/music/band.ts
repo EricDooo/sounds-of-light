@@ -8,12 +8,15 @@ import { STEP, swung } from '../lights/pattern.ts'
 const STEPS_IN_BAR = BAR / STEP
 const BARS_TO_FILL = 8
 
+/** How much louder a chord with a large X is. */
+const ACCENT = 1.4
+
 /** How hard a drum is hit: X is an accent and o is barely there. A dot is a rest. */
 const HITS: Record<string, number> = { X: 1, x: 0.72, o: 0.34 }
 
 /**
  * The band that plays along with the lights. A line has a sign for each sixteenth note, and starts over when it ends:
- * r is the root of the chord, R the same an octave up, 3, 5 and 7 its other notes, x all of them, and - holds the note.
+ * r is the root of the chord, R the same an octave up, 3, 5 and 7 its other notes, x all of them, X the same but louder, and - holds the note.
  */
 export function bandNotes(band: Arrangement, loudness: number, from: number, to: number): Note[] {
   const { swing } = band.timing
@@ -48,7 +51,7 @@ function partAt(band: Arrangement, part: Part, step: number, time: number): Note
 
   const pitches = pitchesFor(part, sign, step, chordAt(band, step * STEP))
   return pitches.map((pitch) => ({
-    ...bandNote(part.name, part.sound, time, part.loudness),
+    ...bandNote(part.name, part.sound, time, part.loudness * (sign === 'X' ? ACCENT : 1)),
     pitch,
     length: steps * STEP,
     isDouble: part.isDouble,

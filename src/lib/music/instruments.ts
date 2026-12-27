@@ -1,27 +1,28 @@
-import type { Drum } from './drums.ts'
-import type { Arrangement, Tune } from './genres.ts'
+import { drumNames, type Drum } from './drums.ts'
+import { TUNES, type Arrangement, type Tune } from './genres.ts'
 
 /** What can be chosen for a light. Links hold these words, so they have to stay the same. */
-export type Instrument = Tune | 'kit' | 'kick' | 'clap' | 'shaker'
+export type Instrument = Tune | Drum | 'kit'
 
-const TUNES: Tune[] = ['bell', 'pluck', 'marimba', 'pad', 'bass']
-const DRUMS: Record<Exclude<Instrument, Tune>, string> = {
-  kit: 'Drum kit',
-  kick: 'Kick',
-  clap: 'Clap',
-  shaker: 'Shaker',
-}
+const DRUMS: Drum[] = ['kick', 'snare', 'clap', 'rim', 'tom', 'hat', 'open', 'crash', 'shaker']
 
 export const isTune = (instrument: string): instrument is Tune =>
-  (TUNES as string[]).includes(instrument)
+  (TUNES as readonly string[]).includes(instrument)
 export const isInstrument = (text: string): text is Instrument =>
-  isTune(text) || Object.hasOwn(DRUMS, text)
+  isTune(text) || text === 'kit' || (DRUMS as string[]).includes(text)
 
 /** Everything a light can play in a genre, by the names it has there. */
-export const instrumentsIn = ({ lights }: Arrangement): [Instrument, string][] => [
-  ...TUNES.map((tune): [Instrument, string] => [tune, lights[tune].name]),
-  ...(Object.entries(DRUMS) as [Instrument, string][]),
-]
+export function instrumentsIn({ lights, kit }: Arrangement) {
+  const names = drumNames(kit)
+  const tunes = TUNES.map((tune): [Instrument, string] => [tune, lights[tune].name])
+  const drums = DRUMS.map((drum): [Instrument, string] => [drum, names[drum]])
+  return { tunes, drums: [['kit', 'Kick and shaker'] as [Instrument, string], ...drums] }
+}
+
+export function nameOf(instrument: Instrument, arrangement: Arrangement): string {
+  const { tunes, drums } = instrumentsIn(arrangement)
+  return [...tunes, ...drums].find(([id]) => id === instrument)![1]
+}
 
 /** The kit plays its kick for a strong beat and its shaker for a weak one. */
 export function drumOf(instrument: Exclude<Instrument, Tune>, isStrong: boolean): Drum {

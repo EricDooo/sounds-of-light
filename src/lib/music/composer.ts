@@ -79,7 +79,7 @@ function pitchFor(
 ): number {
   if (!isTune(instrument)) return light.pitch
   if (instrument === 'bass') return bassNote(chord, flash)
-  if (instrument === 'pad') return padNote(light.pitch, chord)
+  if (instrument === 'pad' || instrument === 'choir') return padNote(light.pitch, chord)
   const { range } = band.lights[instrument]
   return nearestInChord(range ? within(light.pitch, range) : light.pitch, chord)
 }

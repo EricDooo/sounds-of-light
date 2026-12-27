@@ -24,6 +24,7 @@ const FULL_SONG: Song = {
   realTime: true,
   fog: 35,
   airports: true,
+  mostAirports: 7,
   atSunset: true,
 }
 
@@ -54,6 +55,12 @@ describe('links', () => {
     expect(track('genre=metal')).toBe('thrash')
     expect(track('mood=dark')).toBe('lights')
     expect(writeSong(starterSong())).not.toContain('track=')
+  })
+
+  test('new songs have no backing track, but links from before it could be off keep theirs', () => {
+    expect(starterSong().band).toBe(0)
+    expect(readSong(writeSong(starterSong()))!.band).toBe(0)
+    expect(readSong('#play=listen&tempo=90&genre=metal')!.band).toBe(USUAL_BAND)
   })
 
   test('links stay short enough to send', () => {

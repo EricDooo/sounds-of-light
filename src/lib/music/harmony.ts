@@ -5,6 +5,7 @@ const LETTERS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B:
 const KINDS: Record<string, number[]> = {
   '': [0, 4, 7],
   m: [0, 3, 7],
+  m6: [0, 3, 7, 9],
   '6': [0, 4, 7, 9],
   '7': [0, 4, 7, 10],
   maj7: [0, 4, 7, 11],

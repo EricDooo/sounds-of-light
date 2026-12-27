@@ -1,3 +1,5 @@
+import { Crowd } from './crowd.ts'
+
 type Walls = 'hall' | 'room'
 
 /** What a genre does to the sound of everything. */
@@ -27,6 +29,8 @@ export interface Room {
   hiss: AudioBuffer
   /** The volume of everything. */
   master: GainNode
+  /** The lights that can be heard right now. */
+  crowd: Crowd
   /** From 0, clear, to 1, thick fog: far away, dull and full of echo. */
   setFog(fog: number): void
   setSpace(space: Space, beatsPerMinute: number): void
@@ -141,7 +145,18 @@ export function buildRoom(audio: BaseAudioContext): Room {
     dip.gain.linearRampToValueAtTime(1, when + PUMP_SECONDS)
   }
 
-  return { audio, drums, music, echo, hiss: noise(audio, 0.25), master, setFog, setSpace, pump }
+  return {
+    audio,
+    drums,
+    music,
+    echo,
+    hiss: noise(audio, 0.25),
+    master,
+    crowd: new Crowd(),
+    setFog,
+    setSpace,
+    pump,
+  }
 }
 
 export function fadeIn(room: Room) {

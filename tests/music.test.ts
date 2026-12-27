@@ -18,12 +18,20 @@ import {
   hasBand,
   type GenreId,
 } from '../src/lib/music/genres.ts'
+import { Crowd, type Ringing } from '../src/lib/music/crowd.ts'
 import { chordAt, chordsNamed, nearestInChord } from '../src/lib/music/harmony.ts'
 import { LightClock, speedOf } from '../src/lib/music/light-clock.ts'
 import { midiFile } from '../src/lib/music/midi.ts'
 import { isDrum } from '../src/lib/music/strike.ts'
 import { readSong } from '../src/lib/sharing.ts'
-import { asPlayed, balancedMix, LIGHTS, starterSong, type Song } from '../src/lib/song.ts'
+import {
+  asPlayed,
+  balancedMix,
+  LIGHTS,
+  starterSong,
+  USUAL_BAND,
+  type Song,
+} from '../src/lib/song.ts'
 import './open-world.ts'
 
 const ALWAYS_ON = new Map<string, number>()
@@ -31,8 +39,10 @@ const EVERY_GENRE = Object.keys(GENRES) as GenreId[]
 const EVERY_TRACK = EVERY_GENRE.flatMap((genre) =>
   Object.keys(genreOf(genre).tracks).map((track) => ({ genre, track })),
 )
+/** With its backing track on. */
 const song = (changes: Partial<Song> = {}): Song => ({
   ...starterSong(),
+  band: USUAL_BAND,
   ...(changes.genre && { track: firstTrack(changes.genre) }),
   ...changes,
 })
@@ -106,16 +116,18 @@ describe('songs', () => {
 })
 
 describe('genres', () => {
-  test('there are ten to choose from, and the old moods are not among them', () => {
-    expect(GENRE_IDS).toHaveLength(10)
+  test('there are eighteen to choose from, and the old moods are not among them', () => {
+    expect(GENRE_IDS).toHaveLength(18)
     expect(GENRE_IDS).not.toContain('dark')
   })
 
-  test('each has six backing tracks with names of their own, that all sound different', () => {
+  test('each has ten backing tracks with names of their own, that all sound different', () => {
     const songs = GENRE_IDS.flatMap((genre) => {
-      const tracks = Object.entries(genreOf(genre).tracks)
-      expect(tracks).toHaveLength(6)
-      expect(new Set(tracks.map(([, { name }]) => name)).size).toBe(6)
+      const tracks = Object.entries(genreOf(genre).tracks).filter(([track]) =>
+        hasBand(arrangementOf({ genre, track })),
+      )
+      expect(tracks).toHaveLength(10)
+      expect(new Set(tracks.map(([, { name }]) => name)).size).toBe(10)
       return tracks.map(([track]) =>
         JSON.stringify(notesBetween(song({ genre, track }), ALWAYS_ON, 0, 64)),
       )
@@ -130,7 +142,7 @@ describe('genres', () => {
       for (const line of Object.values({ ...drums, ...fill })) expect(line).toMatch(/^[Xxo. ]+$/)
       for (const { plays, line } of parts) {
         expect(line).toMatch(
-          plays === 'chords' || plays === 'arpeggio' ? /^[x. -]+$/ : /^[rR357. -]+$/,
+          plays === 'chords' || plays === 'arpeggio' ? /^[Xx. -]+$/ : /^[rR357. -]+$/,
         )
       }
       const lines = [drums, fill ?? {}, parts.map((part) => part.line)].flatMap((all) =>
@@ -220,7 +232,7 @@ describe('listening', () => {
   })
 
   test('the number of lights can be set, and a crowd is not louder than a few', () => {
-    const wide = song({ ring: { place: [-6.05, 56.55], radius: 140 } })
+    const wide = song({ ring: { place: [11, 57.6], radius: 140 } }) // between Denmark and Sweden
     const hear = (most: number) => voicesAt({ ...wide, most }, 0, ALWAYS_ON)
     const power = (most: number) => hear(most).reduce((sum, v) => sum + v.loudness ** 2, 0)
     expect(hear(3)).toHaveLength(3)
@@ -240,12 +252,15 @@ describe('listening', () => {
     expect(balancedMix(allLights(), LIGHTS.most).length).toBeGreaterThan(25)
   })
 
-  test('airports join in only when asked', () => {
+  test('airports join in only when asked, and no more than allowed', () => {
     const glasgow = song({ ring: { place: [-4.43, 55.87], radius: 60 } })
     const airports = (s: Song) =>
       voicesAt(s, 0, ALWAYS_ON).filter((v) => v.light.kind === 'airport')
     expect(airports(glasgow)).toHaveLength(0)
     expect(airports({ ...glasgow, airports: true })).toHaveLength(2)
+    const wide = { ...glasgow, ring: { ...glasgow.ring, radius: 140 }, airports: true }
+    expect(airports({ ...wide, mostAirports: 1 })).toHaveLength(1)
+    expect(airports({ ...wide, mostAirports: 6 })).toHaveLength(6)
   })
 
   test('lights far apart are heard on both sides, and neighbours close to the middle', () => {
@@ -289,6 +304,26 @@ describe('the clock', () => {
     real = 15
     expect(clock.now()).toBe(9)
     expect(clock.realTimeOf(10)).toBe(16)
+  })
+})
+
+describe('a crowd of lights', () => {
+  test('of too many notes at once, the one nearest to its end stops early', () => {
+    const crowd = new Crowd()
+    const stopped: number[] = []
+    const ring = (start: number, end: number) => {
+      const gain = { setValueAtTime() {}, linearRampToValueAtTime() {} }
+      const source = { stop: () => stopped.push(end) }
+      crowd.add({ start, end, gate: { gain }, sources: [source] } as unknown as Ringing)
+    }
+    for (let i = 0; i < 64; i++) ring(0, 10 + i)
+    expect(stopped).toEqual([])
+    ring(1, 5)
+    expect(stopped).toEqual([10])
+    ring(2, 90)
+    expect(stopped).toEqual([10, 5])
+    ring(80, 90) // all but one have ended by now
+    expect(stopped).toEqual([10, 5])
   })
 })
 

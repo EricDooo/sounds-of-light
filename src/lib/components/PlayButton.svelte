@@ -22,7 +22,8 @@
     align-items: center;
     justify-content: center;
     width: 128px;
-    height: 66px;
+    height: 100%;
+    min-height: 66px;
     color: var(--on-accent);
     background: var(--accent);
     font-size: 24px;

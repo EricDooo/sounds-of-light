@@ -121,3 +121,43 @@ export const pulseWave = (room: Room, width: number): PeriodicWave =>
       real[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * width)
     return room.audio.createPeriodicWave(real, imaginary)
   })
+
+const MOST_OVERTONES = 60
+
+/**
+ * One turn of a voice that sings an "ah". The overtones near 680 and 1100 Hz are the loudest, because that is where a
+ * mouth in that shape rings. It would sound the same through three filters, but this takes the browser far less time.
+ */
+export const sungWave = (room: Room, frequency: number): PeriodicWave =>
+  keep(room, `sung ${frequency.toFixed(1)}`, () => {
+    const highest = Math.floor(room.audio.sampleRate / 2 / frequency)
+    const overtones = Math.min(MOST_OVERTONES, highest)
+    const real = new Float32Array(overtones + 1)
+    const imaginary = new Float32Array(overtones + 1)
+    for (let n = 1; n <= overtones; n++) {
+      const throat = (2 / Math.PI / n) * (n % 2 ? 1 : -1) // a sawtooth
+      const parts = [
+        { level: 1, ...rings(n * frequency, 680) },
+        { level: 0.7, ...rings(n * frequency, 1100) },
+        { level: 0.45, ...chest(n / 1.6) },
+      ]
+      // Each part is late by a different amount, which decides how they add up.
+      imaginary[n] = throat * parts.reduce((sum, { level, onTime }) => sum + level * onTime, 0)
+      real[n] = throat * parts.reduce((sum, { level, late }) => sum + level * late, 0)
+    }
+    return room.audio.createPeriodicWave(real, imaginary, { disableNormalization: true })
+  })
+
+/** What a hollow that rings at `peak` does to a tone. */
+function rings(frequency: number, peak: number) {
+  const sharpness = 2.5
+  const off = sharpness * (frequency / peak - peak / frequency)
+  return { onTime: 1 / (1 + off * off), late: -off / (1 + off * off) }
+}
+
+/** Lets the low overtones through. `ratio` is how far a tone is above the last one that gets through. */
+function chest(ratio: number) {
+  const pass = 1 - ratio * ratio
+  const size = pass * pass + ratio * ratio
+  return { onTime: pass / size, late: -ratio / size }
+}

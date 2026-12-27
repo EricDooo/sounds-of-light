@@ -1,7 +1,21 @@
 import type { GenreId } from './music/genres.ts'
 
 export type Texture =
-  'plain' | 'bricks' | 'grain' | 'dots' | 'hatching' | 'grid' | 'scratches' | 'pixels'
+  | 'plain'
+  | 'bricks'
+  | 'grain'
+  | 'dots'
+  | 'hatching'
+  | 'grid'
+  | 'scratches'
+  | 'pixels'
+  | 'bars'
+  | 'stripes'
+  | 'zigzag'
+  | 'shards'
+  | 'checks'
+  | 'staves'
+  | 'waves'
 
 /** How the page and the map look in a genre. It is always night, or the lights wouldn't show. */
 export interface Look {
@@ -149,7 +163,7 @@ export const LOOKS: Record<GenreId, Look> = {
     soft: '#c4a8e6',
     accent: '#3fe3f2',
     onAccent: '#0f0423',
-    lettering: { family: 'Monoton', title: 38, label: 14 },
+    lettering: { family: 'Monoton', title: 38, label: 13 },
   },
   dub: {
     sea: '#0b2216',
@@ -203,6 +217,145 @@ export const LOOKS: Record<GenreId, Look> = {
     accent: '#cbe63f',
     onAccent: '#0a1d0d',
     lettering: { family: 'Press Start 2P', title: 24, label: 11 },
+  },
+  jazz: {
+    sea: '#0b2529',
+    shallows: [
+      { width: 28, colour: '#0f3034' },
+      { width: 13, colour: '#143c41' },
+    ],
+    land: '#1d585b',
+    shore: '#f2dfb6',
+    texture: 'bars',
+    grain: '#256a6c',
+    panel: '#071a1d',
+    ink: '#fbf3e0',
+    soft: '#a9c4bf',
+    accent: '#ff7d5c',
+    onAccent: '#1c0b06',
+    lettering: { family: 'Limelight', title: 40, label: 21 },
+  },
+  rock: {
+    sea: '#12161f',
+    shallows: [
+      { width: 24, colour: '#181e2a' },
+      { width: 11, colour: '#1f2737' },
+    ],
+    land: '#3a4f72',
+    shore: '#f1ead9',
+    texture: 'stripes',
+    grain: '#465e86',
+    panel: '#0c0f16',
+    ink: '#f7f3ea',
+    soft: '#aeb8c9',
+    accent: '#ff5b2e',
+    onAccent: '#1d0a04',
+    lettering: { family: 'Knewave', title: 44, label: 23 },
+  },
+  latin: {
+    sea: '#2a0930',
+    shallows: [
+      { width: 40, colour: '#3d0d42' },
+      { width: 24, colour: '#571253' },
+      { width: 10, colour: '#7c1a60' },
+    ],
+    land: '#a51d58',
+    shore: '#ffd23f',
+    texture: 'zigzag',
+    grain: '#bd3068',
+    panel: '#1e0523',
+    ink: '#fff4e4',
+    soft: '#e2b2cd',
+    accent: '#ffd23f',
+    onAccent: '#2a0930',
+    lettering: { family: 'Chango', title: 34, label: 17 },
+  },
+  dubstep: {
+    sea: '#08090d',
+    shallows: [
+      { width: 24, colour: '#0d0e15' },
+      { width: 11, colour: '#141520' },
+    ],
+    land: '#232534',
+    shore: '#ff45c8',
+    texture: 'shards',
+    grain: '#30334a',
+    panel: '#050609',
+    ink: '#f5f3fb',
+    soft: '#a8a9bf',
+    accent: '#ff45c8',
+    onAccent: '#1a0013',
+    lettering: { family: 'Audiowide', title: 38, label: 18 },
+  },
+  rnb: {
+    sea: '#1f0914',
+    shallows: [
+      { width: 44, colour: '#2b0d1c' },
+      { width: 28, colour: '#3a1226' },
+      { width: 12, colour: '#4d1932' },
+    ],
+    land: '#642340',
+    shore: '#f3b6a2',
+    texture: 'plain',
+    grain: '#642340',
+    panel: '#16060e',
+    ink: '#ffeee9',
+    soft: '#d5a7b1',
+    accent: '#ff9db0',
+    onAccent: '#2a0815',
+    lettering: { family: 'Yesteryear', title: 50, label: 30 },
+  },
+  country: {
+    sea: '#1c2a33',
+    shallows: [
+      { width: 24, colour: '#22333d' },
+      { width: 11, colour: '#2a3f4a' },
+    ],
+    land: '#8a4f26',
+    shore: '#ffdfa8',
+    texture: 'checks',
+    grain: '#a1622f',
+    panel: '#131d24',
+    ink: '#fff3df',
+    soft: '#b9c4c4',
+    accent: '#f6b13c',
+    onAccent: '#231406',
+    lettering: { family: 'Smokum', title: 52, label: 28 },
+  },
+  classical: {
+    sea: '#15130f',
+    shallows: [
+      { width: 24, colour: '#1c1914' },
+      { width: 11, colour: '#25211a' },
+    ],
+    land: '#5f5848',
+    shore: '#efe4c8',
+    texture: 'staves',
+    grain: '#7b7360',
+    panel: '#0e0d0a',
+    ink: '#faf4e6',
+    soft: '#bdb49f',
+    accent: '#e9c878',
+    onAccent: '#1b150a',
+    lettering: { family: 'Playfair Display', title: 42, label: 23 },
+  },
+  shanty: {
+    sea: '#0e2a47',
+    shallows: [
+      { width: 34, colour: '#123455' },
+      { width: 20, colour: '#184067' },
+      { width: 8, colour: '#20507c' },
+    ],
+    land: '#96302b',
+    shore: '#f8efdd',
+    texture: 'waves',
+    grain: '#ad4238',
+    panel: '#091c30',
+    ink: '#fbf5e8',
+    soft: '#a9bdd0',
+    accent: '#f8efdd',
+    onAccent: '#0e2a47',
+    lettering: { family: 'Pirata One', title: 52, label: 24 },
   },
   ambient: AMBIENT,
   dark: AMBIENT,

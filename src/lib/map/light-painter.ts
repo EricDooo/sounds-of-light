@@ -38,6 +38,10 @@ interface Glow {
 const FADE_IN = 22 // per second
 const FADE_OUT = 7
 const RIPPLE = 900 // milliseconds
+/** In pixels. Between these, a light that can be seen from further away has a bigger glow. */
+const GLOW_SIZE = { playing: [10, 30], others: [5, 13] } as const
+/** From 0 to 1. Low enough that a harbour full of lights doesn't turn into one white spot. */
+const BRIGHTNESS = { playing: 0.6, others: 0.3 }
 const OFF_SCREEN = 90 // pixels
 /** Rings smaller than this, in pixels, get marks around them, or they would be hard to find. */
 const SMALL_RING = 16
@@ -70,7 +74,7 @@ export class LightPainter {
     const lights = [...scene.lights].sort(
       (a, b) => Number(scene.playing.has(a.id)) - Number(scene.playing.has(b.id)),
     )
-    context.globalCompositeOperation = 'lighter'
+    context.globalCompositeOperation = 'screen'
     for (const light of lights) this.paintGlow(context, view, scene, light, now, seconds)
     context.globalCompositeOperation = 'source-over'
     if (scene.fog) paintFog(context, view, scene.fog, scene.look)
@@ -104,10 +108,11 @@ export class LightPainter {
 
     const [x, y] = view.toScreen([light.longitude, light.latitude])
     if (!isOnScreen(view, x, y)) return
-    const plays = scene.playing.has(light.id)
-    const reach = light.reach * view.pixelsPerKm(light.latitude) * (plays ? 1 : 0.55)
-    const radius = Math.max(plays ? 20 : 11, reach) * (1 + scene.fog * 0.4)
-    context.globalAlpha = glow.strength * (plays ? 1 : 0.42)
+    const kind = scene.playing.has(light.id) ? 'playing' : 'others'
+    const [smallest, biggest] = GLOW_SIZE[kind]
+    const reach = light.reach * view.pixelsPerKm(light.latitude)
+    const radius = Math.min(biggest, Math.max(smallest, reach / 3)) * (1 + scene.fog * 0.4)
+    context.globalAlpha = glow.strength * BRIGHTNESS[kind]
     context.drawImage(glowPicture(light.colour), x - radius, y - radius, radius * 2, radius * 2)
   }
 
@@ -124,16 +129,16 @@ export class LightPainter {
     context.fillStyle = context.strokeStyle = colourOf(light)
     context.globalAlpha = plays ? 1 : 0.55
     context.beginPath()
-    if (light.kind === 'airport') diamond(context, x, y, plays ? 5.5 : 3.6)
-    else context.arc(x, y, plays ? 3.4 : 1.8, 0, 7)
+    if (light.kind === 'airport') diamond(context, x, y, plays ? 4 : 2.5)
+    else context.arc(x, y, plays ? 2.6 : 1.4, 0, 7)
     context.fill()
 
     const age = (now - this.glowOf(light).flashedAt) / RIPPLE
     if (!plays || this.isCalm || age > 1) return
-    context.globalAlpha = (1 - age) * 0.8
-    context.lineWidth = 1.6
+    context.globalAlpha = (1 - age) * 0.7
+    context.lineWidth = 1.3
     context.beginPath()
-    context.arc(x, y, 5 + age * 24, 0, 7)
+    context.arc(x, y, 4 + age * 11, 0, 7)
     context.stroke()
   }
 

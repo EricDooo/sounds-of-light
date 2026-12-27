@@ -1,5 +1,16 @@
-import { fading, filter, hold, level, ringOut, tone, type Hit } from './hit.ts'
-import { amplifiedStrings, pluckedString, pulseWave } from './samples.ts'
+import {
+  fading,
+  filter,
+  hiss,
+  hold,
+  level,
+  moveSlowly,
+  play,
+  ringOut,
+  tone,
+  type Hit,
+} from './hit.ts'
+import { amplifiedStrings, pluckedString, pulseWave, sungWave } from './samples.ts'
 
 /** Every sound that can play a tune. All of them are made on the spot, without recordings. */
 export const SOUNDS = {
@@ -47,6 +58,9 @@ export const SOUNDS = {
   musicBox: struck({ ratio: 5.4, depth: 0.7, fall: 0.12, ring: 1.4, level: 0.2 }),
   kalimba: struck({ ratio: 6.2, depth: 0.9, fall: 0.05, ring: 0.7, level: 0.3 }),
   electricPiano: struck({ ratio: 14, depth: 0.5, fall: 0.3, ring: 1.5, level: 0.22, warmth: 0.9 }),
+  steelDrum: struck({ ratio: 2, depth: 1.1, fall: 0.16, ring: 0.9, level: 0.24 }),
+  xylophone: struck({ ratio: 3, depth: 1.2, fall: 0.03, ring: 0.32, level: 0.32 }),
+  tubularBell: struck({ ratio: 1.41, depth: 1.5, fall: 1.4, ring: 2.4, level: 0.17 }),
   glassBell: struck({ ratio: 3.5, depth: 2.4, fall: 0.9, ring: 2, level: 0.18 }),
 
   // Strings and guitars
@@ -77,6 +91,19 @@ export const SOUNDS = {
   }),
   tapping: plucked({ rings: 1.2, brightness: 0.9, level: 0.16, drive: 22, ring: 0.32 }),
   dirtyBass: plucked({ rings: 0.8, brightness: 0.6, level: 0.17, drive: 9, body: 0.5 }),
+  crunchGuitar: plucked({
+    rings: 3,
+    brightness: 0.6,
+    level: 0.075,
+    notes: [0, 7, 12],
+    drive: 7,
+    isHeld: true,
+  }),
+  harp: plucked({ rings: 1.9, brightness: 0.4, level: 0.6 }),
+  sitar: plucked({ rings: 1.8, brightness: 0.98, level: 0.5, focus: 1500, wobble: 5 }),
+  banjo: plucked({ rings: 0.45, brightness: 0.98, level: 1.875, focus: 2100 }),
+  harpsichord: plucked({ rings: 1.1, brightness: 0.98, level: 0.88 }),
+  pizzicato: plucked({ rings: 0.28, brightness: 0.3, level: 0.8, body: 0.25 }),
 
   // Synthesizers and winds
 
@@ -160,6 +187,146 @@ export const SOUNDS = {
     wobble: 5,
   }),
 
+  saxophone: synth({
+    waves: ['sawtooth', 'square'],
+    detune: 5,
+    opens: [1.6, 4.2, 0.09],
+    swell: 0.045,
+    release: 0.12,
+    shortest: 0.16,
+    level: 0.115,
+    wobble: 5.2,
+  }),
+  trumpet: synth({
+    waves: ['sawtooth', 'sawtooth'],
+    detune: 3,
+    opens: [2, 7, 0.06],
+    swell: 0.025,
+    release: 0.09,
+    shortest: 0.16,
+    level: 0.111,
+    wobble: 5.6,
+  }),
+  fiddle: synth({
+    waves: ['sawtooth', 'sawtooth'],
+    detune: 5,
+    opens: [4, 6, 0.12],
+    swell: 0.05,
+    release: 0.12,
+    shortest: 0.16,
+    level: 0.116,
+    wobble: 6,
+  }),
+  clarinet: synth({
+    waves: ['square'],
+    detune: 0,
+    opens: [2.5, 3.6, 0.1],
+    swell: 0.04,
+    release: 0.1,
+    shortest: 0.16,
+    level: 0.11,
+  }),
+  harmonica: synth({
+    waves: ['square', 'sawtooth'],
+    detune: 9,
+    opens: [6, 8, 0.1],
+    swell: 0.04,
+    release: 0.08,
+    shortest: 0.16,
+    level: 0.075,
+    wobble: 6.2,
+  }),
+  theremin: synth({
+    waves: ['sine', 'triangle'],
+    detune: 2,
+    opens: [6, 6, 0.1],
+    swell: 0.05,
+    release: 0.15,
+    shortest: 0.2,
+    level: 0.075,
+    wobble: 6,
+    slide: -3,
+  }),
+  superSaw: synth({
+    waves: ['sawtooth', 'sawtooth', 'sawtooth'],
+    detune: 24,
+    opens: [8, 5, 0.3],
+    swell: 0.01,
+    release: 0.2,
+    shortest: 0.16,
+    level: 0.078,
+  }),
+  cello: synth({
+    waves: ['sawtooth', 'sawtooth'],
+    detune: 6,
+    opens: [3, 4, 0.2],
+    swell: 0.06,
+    release: 0.25,
+    level: 0.12,
+  }),
+  flute: synth({
+    waves: ['triangle', 'sine'],
+    detune: 3,
+    opens: [5, 3, 0.15],
+    swell: 0.045,
+    release: 0.1,
+    shortest: 0.16,
+    level: 0.105,
+    wobble: 5,
+  }),
+  accordion: synth({
+    waves: ['square', 'sawtooth', 'sawtooth'],
+    detune: 17,
+    opens: [5, 5, 0.1],
+    swell: 0.03,
+    release: 0.07,
+    shortest: 0.16,
+    level: 0.06,
+  }),
+  steelGuitar: synth({
+    waves: ['triangle', 'sawtooth'],
+    detune: 4,
+    opens: [5, 2, 0.8],
+    swell: 0.02,
+    release: 0.4,
+    shortest: 0.16,
+    level: 0.13,
+    wobble: 5.4,
+    slide: -2,
+  }),
+
+  /** Two singers on an "ah". */
+  voices(hit) {
+    const held = Math.max(0.25, hit.length)
+    const wave = sungWave(hit.room, hit.frequency)
+    const singers = [-13, 11].map((detune) =>
+      tone(hit, wave, hit.frequency, held + 0.45, hit.volume, detune),
+    )
+    vibrato(hit, 5, held + 0.45, 10, singers)
+    hold(hit, 0.16, held, 0.14, 0.4)
+  },
+  /** A bass whose filter opens and closes. It always fits a whole number of times in the note, so it stays in time. */
+  wobbleBass(hit) {
+    const { frequency, length } = hit
+    const held = Math.max(0.12, length)
+    const lid = filter(hit, 'lowpass', 620)
+    lid.Q.value = 5
+    wobbled(hit, Math.max(1, Math.round(held / 0.21)) / held, held, 480, lid.frequency)
+    tone(hit, 'sawtooth', frequency, held + 0.06, lid, -9)
+    tone(hit, 'square', frequency, held + 0.06, lid, 9)
+    tone(hit, 'sine', frequency, held + 0.06, level(hit, 1.3))
+    hold(hit, 0.098, held, 0.008, 0.05)
+  },
+  piano(hit) {
+    const { frequency, when } = hit
+    const strings = filter(hit, 'lowpass', frequency * 8)
+    strings.frequency.exponentialRampToValueAtTime(frequency * 1.6, when + 0.9)
+    tone(hit, 'triangle', frequency, 1.7, strings, -2)
+    tone(hit, 'sawtooth', frequency, 1.7, level(hit, 0.35, strings), 2)
+    hiss(hit, filter(hit, 'bandpass', 2400, fading(hit, 0.14, 0.03)), 0.04) // the hammer
+    ringOut(hit, 0.221, 1.7)
+  },
+
   organ(hit) {
     const held = Math.max(0.16, hit.length)
     for (const [ratio, gain] of [
@@ -187,11 +354,31 @@ export const SOUNDS = {
     ringOut(hit, 0.2, 0.85)
   },
 
-  // The four voices of an old game console
+  // The voices of an old game console
 
   square: chip(0.5, 0.28, 0.22),
   thinPulse: chip(0.125, 0.5, 0.2),
   softPulse: chip(0.25, 0.11, 0),
+  chipLead(hit) {
+    const held = Math.max(0.16, hit.length)
+    const wave = tone(hit, pulseWave(hit.room, 0.25), hit.frequency, held + 0.04)
+    wobbled(hit, 7, held + 0.04, hit.frequency * 0.008, wave.frequency)
+    hold(hit, 0.14, held, 0.004, 0.03)
+  },
+  /** Jumps up an octave, as when a hero finds a coin. */
+  coin(hit) {
+    const wave = tone(hit, 'square', hit.frequency, 0.4)
+    wave.frequency.setValueAtTime(hit.frequency * 2, hit.when + 0.07)
+    ringOut(hit, 0.15, 0.4)
+  },
+  /** Goes back and forth between two octaves so fast that it sounds like one note. */
+  warble(hit) {
+    const wave = tone(hit, pulseWave(hit.room, 0.5), hit.frequency, 0.34)
+    for (let turn = 1; turn < 9; turn++) {
+      wave.frequency.setValueAtTime(hit.frequency * (turn % 2 ? 2 : 1), hit.when + turn * 0.035)
+    }
+    ringOut(hit, 0.22, 0.34)
+  },
   triangle(hit) {
     tone(hit, 'triangle', hit.frequency, 0.3)
     ringOut(hit, 0.5, 0.28)
@@ -283,8 +470,7 @@ function plucked(how: {
     string.playbackRate.setValueAtTime(tuning, when)
     if (how.wobble) wobbled(hit, how.wobble, seconds, tuning * 0.006, string.playbackRate)
     string.connect(output)
-    string.start(when)
-    string.stop(when + seconds + 0.3)
+    play(hit, string, seconds + 0.3)
     if (how.body) tone(hit, 'sine', frequency, seconds, fading(hit, how.body, seconds))
 
     if (how.isHeld) hold(hit, how.level, seconds, 0.008, 0.25)
@@ -303,25 +489,34 @@ function synth(how: {
   notes?: number[]
   swell?: number
   release?: number
+  /** Held at least this long, in seconds, or short flashes would only make it chirp. */
+  shortest?: number
   ring?: number
   wobble?: number
+  /** Starts this many semitones away and slides to the note. */
+  slide?: number
 }) {
   const [from, to, moving] = how.opens
   return (hit: Hit) => {
     const { frequency, when, length } = hit
-    const held = Math.max(0.12, length)
+    const held = Math.max(how.shortest ?? 0.12, length)
     const seconds = how.ring ?? held + how.release!
     const lid = filter(hit, 'lowpass', frequency * from)
     lid.frequency.exponentialRampToValueAtTime(Math.min(18_000, frequency * to), when + moving)
     const middle = (how.waves.length - 1) / 2
-    for (const semitones of how.notes ?? [0]) {
-      how.waves.forEach((wave, i) => {
+    const oscillators = (how.notes ?? [0]).flatMap((semitones) =>
+      how.waves.map((wave, i) => {
         const pitch = frequency * 2 ** (semitones / 12)
         const detune = middle ? ((i - middle) / middle) * how.detune : 0
         const oscillator = tone(hit, wave, pitch, seconds, lid, detune)
-        if (how.wobble) wobbled(hit, how.wobble, seconds, pitch * 0.005, oscillator.frequency)
-      })
-    }
+        if (how.slide) {
+          oscillator.frequency.setValueAtTime(pitch * 2 ** (how.slide / 12), when)
+          oscillator.frequency.exponentialRampToValueAtTime(pitch, when + 0.13)
+        }
+        return oscillator
+      }),
+    )
+    if (how.wobble) vibrato(hit, how.wobble, seconds, 8.6, oscillators)
     if (how.ring) ringOut(hit, how.level, how.ring)
     else hold(hit, how.level, held, how.swell!, how.release!)
   }
@@ -336,10 +531,24 @@ function chip(width: number, loud: number, ring: number) {
   }
 }
 
+/** Moves the pitch of all of them up and down together, by this many hundredths of a semitone. */
+function vibrato(
+  hit: Hit,
+  speed: number,
+  seconds: number,
+  depth: number,
+  oscillators: OscillatorNode[],
+) {
+  wobbled(hit, speed, seconds, depth, ...oscillators.map(({ detune }) => detune))
+}
+
 /** Moves something up and down, `speed` times a second. */
-function wobbled(hit: Hit, speed: number, seconds: number, depth: number, what: AudioParam) {
+function wobbled(hit: Hit, speed: number, seconds: number, depth: number, ...what: AudioParam[]) {
   const amount = hit.room.audio.createGain()
   amount.gain.value = depth
-  amount.connect(what)
+  for (const param of what) {
+    amount.connect(param)
+    if (param !== hit.volume.gain) moveSlowly(param) // the volume would crackle
+  }
   tone(hit, 'sine', speed, seconds, amount)
 }

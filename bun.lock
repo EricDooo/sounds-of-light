@@ -5,17 +5,25 @@
     "": {
       "name": "sounds-of-light",
       "dependencies": {
+        "@fontsource/audiowide": "5.3.1",
         "@fontsource/barlow-semi-condensed": "5.3.1",
+        "@fontsource/chango": "5.3.1",
         "@fontsource/gaegu": "5.3.1",
         "@fontsource/gruppo": "5.3.1",
+        "@fontsource/knewave": "5.3.1",
+        "@fontsource/limelight": "5.3.1",
         "@fontsource/monoton": "5.3.1",
         "@fontsource/new-rocker": "5.3.1",
+        "@fontsource/pirata-one": "5.3.1",
+        "@fontsource/playfair-display": "5.3.1",
         "@fontsource/press-start-2p": "5.3.1",
         "@fontsource/rammetto-one": "5.3.1",
         "@fontsource/saira-stencil-one": "5.3.1",
         "@fontsource/sedgwick-ave-display": "5.3.1",
         "@fontsource/shrikhand": "5.3.1",
+        "@fontsource/smokum": "5.3.1",
         "@fontsource/unbounded": "5.3.1",
+        "@fontsource/yesteryear": "5.3.1",
       },
       "devDependencies": {
         "@sveltejs/adapter-static": "4.0.1",
@@ -38,15 +46,27 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
 
+    "@fontsource/audiowide": ["@fontsource/audiowide@5.3.1", "", {}, "sha512-4IXduNq4xnH7lltESqFwBrnEkL6e9XwYsybIpaS2k42hvEETYLPS8bLdDhm71meQVkDXaqJRIC8HlOsS6aoj8Q=="],
+
     "@fontsource/barlow-semi-condensed": ["@fontsource/barlow-semi-condensed@5.3.1", "", {}, "sha512-Yhp9eZeIW1jqcDDjxipJgK6PoVu0yk80TJbQQR45NEdJny9A9EanULALvAQoh3IKKk/67HTUDkFVl63QHZh89A=="],
+
+    "@fontsource/chango": ["@fontsource/chango@5.3.1", "", {}, "sha512-T2CJSlKmocnh3dBm92xEeQuq0DALu/foksRjOEr3I+2AtmevEJsPaBisZDkIjEsaKn9HbjA0zSft8OJ6jIg0AA=="],
 
     "@fontsource/gaegu": ["@fontsource/gaegu@5.3.1", "", {}, "sha512-oPWH6D6t2kZ4P/TqpmiPpgA12Kxk4CBQa4R/meF5bc4tcBS4RSdmHwR/1FGb66KOwyjxvvwJTH+Darlx8sBhlg=="],
 
     "@fontsource/gruppo": ["@fontsource/gruppo@5.3.1", "", {}, "sha512-Nun4PmpWX4/ReP/e7JScmZuMLq6SXCIhTSrYrkLPjHjo6U54W78adJELxB0NqIWBV8MMa8aqTZcC7un8tXSeYQ=="],
 
+    "@fontsource/knewave": ["@fontsource/knewave@5.3.1", "", {}, "sha512-4zi8Ld1g+ik03A4XyViyjX73BCad2qkOrkUJAxrSgp4YRQ/W2qkaYZXbZ1178J3VcG14uDaS7GIwv7nFZW2aFQ=="],
+
+    "@fontsource/limelight": ["@fontsource/limelight@5.3.1", "", {}, "sha512-nsr/tI8UNq8t8sH2YXugQbYBHXbxJahipi/m6lutxz1CPfBmtEd05X50jAWhJUI1OgZGu6DQHZQ1uxhuq3kNjQ=="],
+
     "@fontsource/monoton": ["@fontsource/monoton@5.3.1", "", {}, "sha512-45Ftor3KVy3uoOrcKZpdPBMT0dWOqVfDCrVpLJPCqN12NzPXQbWpEGwkV7ZjvwE0jS4I4a++g0DL9AMBg5vGig=="],
 
     "@fontsource/new-rocker": ["@fontsource/new-rocker@5.3.1", "", {}, "sha512-9idRnfnIiATxxvj8VJc/K1tPrtyCCgBydjHZWmisXDa6pQVd8VoTkUOuLa3YzePnvv7P0reeFfX5SA8ZqXVt2w=="],
+
+    "@fontsource/pirata-one": ["@fontsource/pirata-one@5.3.1", "", {}, "sha512-+6+OJsJJefD/NDa2uXmY3/OGv4xRnAytRAwTIGrZPsdfOxKKZg/gY5zX52oQkkvF1sft4amvkfAxgs4FD0QlNA=="],
+
+    "@fontsource/playfair-display": ["@fontsource/playfair-display@5.3.1", "", {}, "sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ=="],
 
     "@fontsource/press-start-2p": ["@fontsource/press-start-2p@5.3.1", "", {}, "sha512-dyMnUtvCuQsIDrPk77UkTeqzw2YO+7wsmOJcxaGlf3s1WQ6WDXqVO3SBpkBfZZLvUtegLAKkbRoMyUZK7g+OSA=="],
 
@@ -58,7 +78,11 @@
 
     "@fontsource/shrikhand": ["@fontsource/shrikhand@5.3.1", "", {}, "sha512-tla7NqpUaY+IwHzmMsNksON8L8f3UTpcr5MRYxDQxZjd0g7undU801m8SYndk+g9lDUBvkUp5yjDj9iA95BvBw=="],
 
+    "@fontsource/smokum": ["@fontsource/smokum@5.3.1", "", {}, "sha512-vM/0cZrqyrk1psvDSFiS1nSgwsdOTQe/bDB6Huc1YuU6YR4Rr2MpMWjsLz2+SIlZN6fLg+FRKpdIzWYiqZXopg=="],
+
     "@fontsource/unbounded": ["@fontsource/unbounded@5.3.1", "", {}, "sha512-X1xvgcIEPHZ3CdsDlp/s7F8LNNg6IzuIuGKqd8QU6MHcrD9J2+AL3kcb/KO8M+4mS4aS9fEnKrEGWDt4sSK0Ew=="],
+
+    "@fontsource/yesteryear": ["@fontsource/yesteryear@5.3.1", "", {}, "sha512-j5taXRfazgeSDUJuQYBbCx3qyJrLET+DB1QjuOiM9gY6nWt1gRfn2jJiU3upyl4DtMGPAh9EVq6STypBifYTRg=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 

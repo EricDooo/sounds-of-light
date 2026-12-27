@@ -3,6 +3,7 @@ import { lightById, placeOf } from './lights/world.ts'
 import { firstTrack, isGenre, isTrack, type GenreId } from './music/genres.ts'
 import { isInstrument, type Instrument } from './music/instruments.ts'
 import {
+  AIRPORTS,
   LIGHTS,
   picksOf,
   RING_SIZES,
@@ -34,11 +35,13 @@ export function writeSong(song: Song): string {
   write('tempo', String(song.beatsPerMinute))
   write('genre', song.genre)
   if (song.track !== firstTrack(song.genre)) write('track', song.track)
+  // Songs from before the backing track could be off have no `band` and have to keep theirs, so a 0 is written down.
   if (song.band !== USUAL_BAND) write('band', String(song.band))
   if (!song.inTime) write('loose', '1')
   if (song.realTime) write('real', '1')
   if (song.fog) write('fog', String(song.fog))
   if (song.airports) write('airports', '1')
+  if (song.mostAirports !== AIRPORTS.usual) write('mostairports', String(song.mostAirports))
   if (song.atSunset) write('sunset', '1')
   return `#${fields}`
 }
@@ -79,6 +82,8 @@ export function readSong(hash: string): Song | null {
     realTime: Boolean(read('real')),
     fog: readNumber(read('fog'), 0, 100) ?? 0,
     airports: Boolean(read('airports')),
+    mostAirports:
+      readNumber(read('mostairports'), AIRPORTS.fewest, AIRPORTS.most) ?? AIRPORTS.usual,
     atSunset: Boolean(read('sunset')),
   }
 }

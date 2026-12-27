@@ -37,8 +37,9 @@
 
   {#if hasBand(arrangementOf(song))}
     <Slider
-      name="Band"
-      explanation={unlessReal('How loud the backing track is. At 0 you hear only the lights.')}
+      name="Backing track"
+      fullName="How loud the backing track is"
+      explanation={unlessReal('How loud it is. At 0 you hear only the lights.')}
       disabled={song.realTime}
       min={0}
       max={100}
@@ -77,7 +78,7 @@
 
 <style>
   div {
-    --columns: auto 62px auto;
+    --columns: auto 50px auto;
     display: flex;
     flex-wrap: wrap;
     gap: 0 12px;
@@ -105,7 +106,7 @@
 
   @media (max-width: 520px) {
     div {
-      --columns: 3.4em minmax(0, 1fr) 3em;
+      --columns: 5.8em minmax(0, 1fr) 3em;
       display: grid;
       grid-template-columns: 1fr 1fr;
     }

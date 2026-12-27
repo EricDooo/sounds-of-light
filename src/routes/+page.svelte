@@ -283,10 +283,8 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 12px;
-    align-items: end;
     grid-area: foot;
-    height: 92px;
-    padding: 0 22px;
+    padding: 10px 22px;
     background: var(--panel);
     border-top: 1px solid var(--land);
   }
@@ -297,7 +295,7 @@
       flex-direction: column;
       height: auto;
       min-height: 100%;
-      padding-bottom: 92px; /* the play button and the genres stay at the bottom of the screen */
+      padding-bottom: 122px; /* the play button and the genres stay at the bottom of the screen */
     }
 
     .map {
@@ -340,7 +338,7 @@
       bottom: 0;
       left: 0;
       z-index: 2;
-      padding: 0 0 0 12px;
+      padding: 8px 0 8px 12px;
     }
   }
 </style>

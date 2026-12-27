@@ -30,7 +30,10 @@ export interface Light {
   isQuick: boolean
   /** A MIDI note. Lights that can be seen from far away are lower. */
   pitch: number
+  /** What it plays, if nobody chooses something else. */
   instrument: Instrument
+  /** What it played in the first version, which only had five sounds. */
+  firstInstrument: Instrument
 }
 
 const KM_PER_NAUTICAL_MILE = 1.852
@@ -67,7 +70,8 @@ export function lighthouse(row: LightRow, countries: string[]): Light {
     isGuess: !isExact,
     isQuick: character.includes('Q'),
     pitch,
-    instrument: usualInstrument(character, colour, range),
+    instrument: usualInstrument(character, colour, range, pattern),
+    firstInstrument: firstInstrument(character, colour, range),
   }
 }
 
@@ -91,16 +95,41 @@ export function airport(row: BeaconRow, countries: string[]): Light {
     isQuick: false,
     pitch: 72,
     instrument: 'kit',
+    firstInstrument: 'kit',
   }
 }
 
+const FAR = 22 // nautical miles
+const OFTEN = 5 // seconds
+
+/**
+ * Everything that sets a light apart on the chart counts: whether it stays on or flashes, its colour, how far away it can
+ * be seen, how many flashes it gives and how often.
+ */
+function usualInstrument(
+  character: string,
+  colour: Colour,
+  range: number,
+  { flashes, length }: Pattern,
+): Instrument {
+  if (character === 'Oc') return 'choir' // only goes dark for a moment
+  if (character === 'Iso' || character === 'LFl') return 'pad'
+  if (character.includes('Q') || colour === 'yellow') return 'chime'
+  if (colour === 'green') return 'keys'
+  if (colour === 'red') return flashes.length === 1 ? 'pluck' : 'strum'
+  if (range >= FAR) return 'bass'
+  if (flashes.length === 1) return length <= OFTEN ? 'marimba' : 'bell'
+  if (flashes.length === 2) return 'pluck'
+  return flashes.length === 3 ? 'lead' : 'strum'
+}
+
 /** Lights that stay on for a while hold a note. The others get a sound for their colour. */
-function usualInstrument(character: string, colour: Colour, range: number): Instrument {
+function firstInstrument(character: string, colour: Colour, range: number): Instrument {
   const staysOn = ['Iso', 'Oc', 'LFl'].includes(character)
   if (staysOn) return 'pad'
   if (colour === 'red') return 'pluck'
   if (colour === 'green') return 'marimba'
-  return range >= 22 ? 'bass' : 'bell'
+  return range >= FAR ? 'bass' : 'bell'
 }
 
 /** Between 0 and 30 seconds, always the same for the same light, so that a song sounds the same every time. */

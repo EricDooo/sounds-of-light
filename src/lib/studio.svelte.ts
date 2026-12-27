@@ -10,7 +10,7 @@ import {
 import type { Light } from './lights/light.ts'
 import { allLights, lightsIn, placeOf } from './lights/world.ts'
 import { timingOf, type Voice } from './music/composer.ts'
-import { arrangementOf, firstTrack, hasBand, type GenreId } from './music/genres.ts'
+import { arrangementOf, firstTrack, type GenreId } from './music/genres.ts'
 import { BEAT } from './music/harmony.ts'
 import type { Instrument } from './music/instruments.ts'
 import { midiFile } from './music/midi.ts'
@@ -21,6 +21,8 @@ import { readSong, writeSong } from './sharing.ts'
 import {
   asPlayed,
   balancedMix,
+  hasBackingTrack,
+  LIGHTS,
   picksOf,
   ROUTE_POINTS,
   starterSong,
@@ -79,8 +81,7 @@ export class Studio {
 
   /** How far the band is into its beat, from 0 to 1. Null if it isn't playing. */
   get beat(): number | null {
-    const isHeard = asPlayed(this.song).band > 0 && hasBand(arrangementOf(this.song))
-    return this.isPlaying && isHeard ? (Math.max(0, this.time) / BEAT) % 1 : null
+    return this.isPlaying && hasBackingTrack(this.song) ? (Math.max(0, this.time) / BEAT) % 1 : null
   }
 
   get ear(): Place {
@@ -135,11 +136,16 @@ export class Studio {
     this.startTrack(firstTrack(genre))
   }
 
-  /** Whoever chooses a backing track wants to hear it, so this also brings back a band that was off. */
+  /** Whoever chooses a backing track wants to hear it, so this also switches it on. */
   setTrack(track: string) {
     this.song.band ||= USUAL_BAND
     if (track === this.song.track) this.setRealTime(false)
     else this.startTrack(track)
+  }
+
+  /** The lights go on at the same tempo, by themselves. */
+  switchTrackOff() {
+    this.song.band = 0
   }
 
   /** Every track starts at the tempo it was made for. */
@@ -208,6 +214,8 @@ export class Studio {
   /** Turns the lights in the ring into a song. */
   keepRing() {
     const lights = this.hear().map((voice) => voice.light.id)
+    // In a song, airports count as lights, so there has to be room for them too.
+    this.song.most = Math.min(LIGHTS.most, Math.max(this.song.most, lights.length))
     this.replacePicked(lights.slice(0, this.song.most))
     this.setMode('choose')
   }

@@ -6,7 +6,7 @@
   import { LOOKS } from '../looks.ts'
   import { colourOf } from '../map/colours.ts'
   import { arrangementOf } from '../music/genres.ts'
-  import { instrumentsIn, type Instrument } from '../music/instruments.ts'
+  import { instrumentsIn, nameOf, type Instrument } from '../music/instruments.ts'
   import { instrumentOf, volumeOf } from '../song.ts'
   import type { Studio } from '../studio.svelte.ts'
   import { drawLane } from './lane.ts'
@@ -50,7 +50,7 @@
   <button class="lane" aria-expanded={isOpen} onclick={() => (isOpen = !isOpen)}>
     <canvas bind:this={canvas} bind:clientWidth={width} bind:clientHeight={height}></canvas>
     <b>{light.name}</b>
-    <small>{isMuted ? 'Muted' : instruments.find(([id]) => id === instrument)![1]}</small>
+    <small>{isMuted ? 'Muted' : nameOf(instrument, arrangementOf(song))}</small>
   </button>
 
   {#if isOpen}
@@ -63,9 +63,16 @@
         value={instrument}
         onchange={(event) => studio.setInstrument(light, event.currentTarget.value as Instrument)}
       >
-        {#each instruments as [id, name] (id)}
-          <option value={id}>{name}</option>
-        {/each}
+        <optgroup label="Tunes">
+          {#each instruments.tunes as [id, name] (id)}
+            <option value={id}>{name}</option>
+          {/each}
+        </optgroup>
+        <optgroup label="Drums">
+          {#each instruments.drums as [id, name] (id)}
+            <option value={id}>{name}</option>
+          {/each}
+        </optgroup>
       </select>
       <button aria-pressed={isMuted} onclick={() => studio.toggleMute(light)}>
         {isMuted ? 'Unmute' : 'Mute'}

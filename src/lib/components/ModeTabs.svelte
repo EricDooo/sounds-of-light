@@ -19,7 +19,8 @@
     {
       id: 'sail',
       name: 'Sail past',
-      explanation: 'Draw a route on the sea. A boat follows it and hears each light as it passes.',
+      explanation:
+        'Draw a route on the sea. A boat follows it and hears each light as it passes. Drag with the right mouse button to move the map.',
     },
   ]
 </script>

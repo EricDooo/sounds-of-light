@@ -71,6 +71,82 @@ const TILES: Partial<Record<Texture, Tile>> = {
       }
     },
   },
+  /** Piano keys, more or less */
+  bars: {
+    width: 40,
+    height: 40,
+    draw(context) {
+      context.fillRect(0, 0, 3, 40)
+      context.fillRect(8, 0, 9, 40)
+      context.fillRect(26, 0, 5, 40)
+    },
+  },
+  stripes: {
+    width: 44,
+    height: 44,
+    draw(context) {
+      context.lineWidth = 11
+      for (const x of [-44, 0, 44]) {
+        context.moveTo(x - 6, 50)
+        context.lineTo(x + 50, -6)
+      }
+      context.stroke()
+    },
+  },
+  zigzag: {
+    width: 18,
+    height: 14,
+    draw(context) {
+      context.lineWidth = 3
+      for (const y of [-7, 7]) {
+        context.moveTo(-9, y - 1)
+        for (const x of [0, 1, 2, 3]) context.lineTo(x * 9, y + (x % 2 ? -1 : 8))
+      }
+      context.stroke()
+    },
+  },
+  shards: {
+    width: 48,
+    height: 42,
+    draw(context) {
+      const triangle = (...corners: [number, number][]) => {
+        for (const corner of corners) context.lineTo(...corner)
+        context.closePath()
+      }
+      triangle([0, 0], [24, 0], [12, 21])
+      context.moveTo(24, 21)
+      triangle([48, 21], [36, 42])
+      context.fill()
+    },
+  },
+  checks: {
+    width: 20,
+    height: 20,
+    draw(context) {
+      context.globalAlpha = 0.5
+      context.fillRect(0, 0, 10, 20)
+      context.fillRect(0, 0, 20, 10)
+    },
+  },
+  /** The five lines that music is written on */
+  staves: {
+    width: 40,
+    height: 40,
+    draw(context) {
+      for (let line = 0; line < 5; line++) context.fillRect(0, line * 5, 40, 1)
+    },
+  },
+  waves: {
+    width: 20,
+    height: 10,
+    draw(context) {
+      context.lineWidth = 1.5
+      context.moveTo(0, 3)
+      context.quadraticCurveTo(5, 10, 10, 3)
+      context.quadraticCurveTo(15, 10, 20, 3)
+      context.stroke()
+    },
+  },
 }
 
 const ready = new Map<Look, CanvasPattern>()

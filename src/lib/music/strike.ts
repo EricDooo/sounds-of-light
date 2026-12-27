@@ -17,6 +17,8 @@ const ECHO: Partial<Record<Sound | Drum, number>> = {
   chipBass: 0.05,
   chug: 0.15,
   powerChord: 0.35,
+  crunchGuitar: 0.3,
+  wobbleBass: 0.05,
   kick: 0.05,
   tom: 0.3,
   hat: 0.12,
@@ -30,7 +32,7 @@ const ECHO: Partial<Record<Sound | Drum, number>> = {
 const USUAL_ECHO = 0.8
 const DOUBLE_PAN = 0.75
 
-type Played = Pick<Note, 'sound' | 'pitch' | 'loudness' | 'pan' | 'isDouble'>
+type Played = Pick<Note, 'light' | 'sound' | 'pitch' | 'loudness' | 'pan' | 'isDouble'>
 
 /** Plays one note at `when`, held for `length`. Both are real seconds, on the clock of the audio. */
 export function strike(room: Room, kit: Kit, note: Played, length: number, when: number) {
@@ -44,19 +46,21 @@ export function strike(room: Room, kit: Kit, note: Played, length: number, when:
   const { audio } = room
   const { sound, loudness } = note
   const volume = audio.createGain()
+  const gate = audio.createGain()
   const position = audio.createStereoPanner()
   const echo = audio.createGain()
   position.pan.value = note.pan
   echo.gain.value = ECHO[sound] ?? USUAL_ECHO
-  volume.connect(position)
+  volume.connect(gate).connect(position)
   position.connect(isDrum(sound) ? room.drums : room.music)
   position.connect(echo).connect(room.echo)
 
   const frequency = 440 * 2 ** ((note.pitch - 69) / 12)
-  const hit: Hit = { room, volume, frequency, loudness, length, when }
+  const hit: Hit = { room, volume, frequency, loudness, length, when, sources: [], end: when }
   if (isDrum(sound)) KITS[kit][sound](hit)
   else SOUNDS[sound](hit)
   if (sound === 'kick') room.pump(when)
+  if (note.light) room.crowd.add({ start: when, end: hit.end, gate, sources: hit.sources })
 }
 
 export const isDrum = (sound: Sound | Drum): sound is Drum => sound in KITS.soft

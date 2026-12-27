@@ -18,6 +18,8 @@ export interface Song {
   picked: string[]
   /** How many lights can be heard at once. */
   most: number
+  /** How many airports the ring or the boat can hear on top of that. */
+  mostAirports: number
   /** Changes made to single lights, by their id. Lights without one keep their usual sound. */
   instruments: Record<string, Instrument>
   volumes: Record<string, number>
@@ -26,7 +28,7 @@ export interface Song {
   /** The backing track, one of those of the genre. */
   track: string
   beatsPerMinute: number
-  /** How loud the band is, from 0 to 100. */
+  /** How loud the band is, from 0 to 100. At 0 the backing track is off, as in every new song. */
   band: number
   inTime: boolean
   /** Whether the lights play as they really flash, at their own speed and without a band. */
@@ -53,8 +55,11 @@ export const RING_SIZES = [
 ]
 export const TEMPO = { slowest: 30, fastest: 240, step: 5 }
 /** How many lights can be heard at once. Many of them turn into a wall of sound, so usually it is a dozen. */
-export const LIGHTS = { fewest: 1, most: 50, usual: 12 }
+export const LIGHTS = { fewest: 1, most: 100, usual: 12 }
+/** Beacons play much more often than lights, so usually only the nearest two join in. */
+export const AIRPORTS = { fewest: 1, most: 20, usual: 2 }
 export const ROUTE_POINTS = 32
+/** For a backing track that is switched on. */
 export const USUAL_BAND = 60
 const STARTER_GENRE = 'hiphop'
 
@@ -68,13 +73,14 @@ export function starterSong(destination: DestinationId = 'scotland'): Song {
     route: route as Place[],
     picked: balancedMix(lightsIn(bounds as Bounds).filter(hasOwnName), LIGHTS.usual),
     most: LIGHTS.usual,
+    mostAirports: AIRPORTS.usual,
     instruments: {},
     volumes: {},
     muted: [],
     genre: STARTER_GENRE,
     track,
     beatsPerMinute: genreOf(STARTER_GENRE).tracks[track]!.beatsPerMinute,
-    band: USUAL_BAND,
+    band: 0,
     inTime: true,
     realTime: false,
     fog: 0,
@@ -88,6 +94,10 @@ const REAL_TEMPO = 30 // beats per minute: a second of a light then takes a seco
 /** The song with the settings that count right now. The others are kept for when real time is switched off again. */
 export const asPlayed = (song: Song): Song =>
   song.realTime ? { ...song, beatsPerMinute: REAL_TEMPO, band: 0, inTime: false } : song
+
+/** Whether a backing track can be heard behind the lights. */
+export const hasBackingTrack = (song: Song) =>
+  asPlayed(song).band > 0 && hasBand(arrangementOf(song))
 
 /** Lights without a name on the map are called after a neighbour, such as "Near Lismore". */
 export const hasOwnName = (light: Light) => !/^(Near |Lone light)/.test(light.name)
@@ -110,7 +120,7 @@ export function balancedMix(lights: Light[], most: number): string[] {
   )
   const lengths = new Map<number, number>()
   const mix: string[] = []
-  for (const { id, instrument, beatPattern } of lights) {
+  for (const { id, firstInstrument: instrument, beatPattern } of lights) {
     const { length } = beatPattern
     const alike = lengths.get(length) ?? 0
     if (!wanted[instrument] || alike >= share || length < SHORTEST_IN_MIX) continue
@@ -125,19 +135,10 @@ export function balancedMix(lights: Light[], most: number): string[] {
 export const picksOf = (song: Song) => song.picked.slice(0, song.most)
 
 export const instrumentOf = (song: Song, light: Light) =>
-  song.instruments[light.id] ?? (isForBands(song.genre) ? inBand(light) : light.instrument)
+  song.instruments[light.id] ?? (isFromFirst(song) ? light.firstInstrument : light.instrument)
 
-/** In ambient the lights come first, whether something plays behind them or not. */
-const isForBands = (genre: GenreId) => hasBand(arrangementOf({ genre, track: firstTrack(genre) }))
-
-const OFTEN = 5 // light seconds
-
-/** Most lights are bells, which would all sound alike next to a band. So there the rhythm decides too. */
-function inBand({ instrument, beatPattern }: Light): Instrument {
-  if (instrument !== 'bell') return instrument
-  if (beatPattern.flashes.length > 1) return 'pluck'
-  return beatPattern.length <= OFTEN ? 'marimba' : 'bell'
-}
+/** Songs with a mood are from the first version, and have to keep sounding the same. */
+const isFromFirst = ({ genre }: Song) => genre === 'dark' || genre === 'dreamy'
 
 export const volumeOf = (song: Song, light: Light) => song.volumes[light.id] ?? 100
 
